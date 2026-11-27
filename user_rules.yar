@@ -120,7 +120,7 @@ rule MAL_Win32_Loader_DLL_side_loading_BA701D03 : malware loader_dll_side_loadin
 {
     meta:
         description         = "Detects Rust Loader (DLL side-loading) sample A0A7021495BEC8FBA583A9CDA0646E2C via author strings and patterns from sub_1000FBD8, sub_1003D2C2, sub_10067865, sub_100729CF"
-        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        author              = "Pushpendra_bharala"
         date                = "2026-11-25"
         hash                = "ba701d03999b38c63d37c4605d37702e07aa1ddc4136a6f91cb9b09f6a915316"
         classification      = "MALWARE"
@@ -228,7 +228,7 @@ rule MAL_Win64_Ransomware_MAL_Win64_Ransomware_Likely_A_F01869A5 : malware ranso
 {
     meta:
         description         = "Detects c/c++ Ransomware \x14 MAL Win64 Ransomware Likely Asyncrat Dcrat F01869a5 (family code rule) sample 4035747FCFDC6C265724E80E817D818D.fil via author strings and patterns from sub_1800C57E0, sub_1800D97F0"
-        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        author              = "Pushpendra_bharala"
         date                = "2026-11-27"
         hash                = "f01869a54a15875200a96be45a08e34f04d33eec5af35027de38f16688fdde1c"
         md5                 = "4035747fcfdc6c265724e80e817d818d"
@@ -304,7 +304,7 @@ rule MAL_Win64_Loader_Dropper_18CCA867 : malware loader_dropper
 {
     meta:
         description         = "Detects c/c++ Loader / Dropper sample D83E95F36416A52332B3D19448C7B181 via author strings and patterns from sub_18010CC5C, sub_18010B150, sub_18010CFCC"
-        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        author              = "Pushpendra_bharala"
         date                = "2026-11-27"
         hash                = "18cca86737df65fc8d75d6fcbdd8798dc164fa97afc483058665fb3e724e3b5a"
         md5                 = "d83e95f36416a52332b3d19448c7b181"
@@ -389,3 +389,4 @@ rule MAL_Win64_Loader_Dropper_18CCA867 : malware loader_dropper
             or 2 of ($c*)
         )
 }
+
