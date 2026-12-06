@@ -28,6 +28,7 @@
 //         uint16(0) == 0x5A4D and filesize < 5MB and ($s1 or $c1)
 // }
 
+import "pe"
 
 rule MAL_Win32_Ransomware_53EEDDC2 : malware ransomware
 {
@@ -120,7 +121,7 @@ rule MAL_Win32_Loader_DLL_side_loading_BA701D03 : malware loader_dll_side_loadin
 {
     meta:
         description         = "Detects Rust Loader (DLL side-loading) sample A0A7021495BEC8FBA583A9CDA0646E2C via author strings and patterns from sub_1000FBD8, sub_1003D2C2, sub_10067865, sub_100729CF"
-        author              = "Pushpendra_bharala"
+        author              = "Pushpendra Bharala"
         date                = "2026-11-25"
         hash                = "ba701d03999b38c63d37c4605d37702e07aa1ddc4136a6f91cb9b09f6a915316"
         classification      = "MALWARE"
@@ -224,18 +225,17 @@ rule MAL_Win32_Loader_DLL_side_loading_BA701D03 : malware loader_dll_side_loadin
 
 import "pe"
 
-rule MAL_Win64_Ransomware_MAL_Win64_Ransomware_Likely_A_F01869A5 : malware ransomware_mal_win64_ransomwar
+rule MAL_Win64_Evasive_loader_backdoor_API_hashing_anti_33B3E775 : malware evasive_loader_backdoor_api_ha
 {
     meta:
-        description         = "Detects c/c++ Ransomware \x14 MAL Win64 Ransomware Likely Asyncrat Dcrat F01869a5 (family code rule) sample 4035747FCFDC6C265724E80E817D818D.fil via author strings and patterns from sub_1800C57E0, sub_1800D97F0"
-        author              = "Pushpendra_bharala"
-        date                = "2026-11-27"
-        hash                = "f01869a54a15875200a96be45a08e34f04d33eec5af35027de38f16688fdde1c"
-        md5                 = "4035747fcfdc6c265724e80e817d818d"
+        description         = "Detects Evasive loader / backdoor (API hashing, anti-analysis) sample 35092C430DE1B1B149BC1B7EAD459F61.fil via author strings and patterns from sub_180004754, sub_180005CA0"
+        author              = "Pushpendra Bharala"
+        date                = "2026-12-04"
+        hash                = "33b3e775e4c846cd553276b4590c6c87468d27b1cca19360dec4111393925288"
+        md5                 = "35092c430de1b1b149bc1b7ead459f61"
         classification      = "MALWARE"
-        malware_type        = "Ransomware \x14 MAL Win64 Ransomware Likely Asyncrat Dcrat F01869a5 (family code rule)"
-        confidence          = "97%"
-        family_hint         = "MAL Win64 Ransomware Likely Asyncrat Dcrat F01869a5 (your rule MAL_Win64_Ransomware_likely_AsyncRAT_DcRAT_F01869A5 (user_rules.yar))"
+        malware_type        = "Evasive loader / backdoor (API hashing, anti-analysis)"
+        confidence          = "84%"
         generalization      = "balanced"
         file_type           = "PE DLL"
         signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
@@ -244,50 +244,348 @@ rule MAL_Win64_Ransomware_MAL_Win64_Ransomware_Likely_A_F01869A5 : malware ranso
 
     strings:
         // Distinctive strings referenced by the sample's own code
-        $s1 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=" ascii // distinctive author string - sub_1801349F0
-        $s2 = "ConvertInterfaceIndexToLuidConvertInterfaceLuidToNameW\\" ascii // distinctive author string - sub_1800B1970
-        $s3 = "ConvertInterfaceNameToLuidWConvertInterfaceLuidToIndex" ascii // distinctive author string - sub_1800D3940
-        $s4 = "expected return type of startFn to be 'u8', 'noreturn', '!noreturn', 'void', or '!void'" ascii // distinctive author string - sub_18012A450
-        $s5 = "Ran out of memory loading debug info, trace may be incomplete" ascii // distinctive author string - sub_1800123E0
-        $s6 = "cmd.exe /d /e:ON /v:OFF /c \"" ascii // executable or script name - sub_1800F3A90
-        $s7 = "in  ():Failed to read debug info from filesystem, trace may be incomplete" ascii // distinctive author string - sub_18000FB00
-        $s8 = "(additional stack frames may have been skipped...)" ascii // distinctive author string - sub_180003570
-        $s9 = "additional stack frames skipped due to buffer size limitations...)\n@" ascii // distinctive author string - sub_1800049D0
-        $s10 = "index out of bounds: index , len integer overflow" ascii // distinctive author string - sub_1800A61B0
+        $s1 = "|gNNWr}!" ascii // distinctive author string - StartAddress
 
-        // XOR decryption loop: sub_1800C57E0 @ 0x1800C60FB (27/40 bytes fixed, 1x in sample)
+        // TEA/XTEA/XXTEA delta (also golden-ratio hashing): sub_180004754 @ 0x180004754 (28/33 bytes fixed, 1x in sample)
         $c1 = {
-            48 29 C8              // sub rax, rcx
-            0F 85 ?? ?? ?? ??     // jnz loc_1800C697B
-            EB ??                 // jmp short $+2
-            48 8B 85 ?? ?? ?? ??  // mov rax, [rbp+100430h+var_1001F8]
-            48 81 C4 B0 04 10 00  // add rsp, 1004B0h
-            5D                    // pop rbp
-            C3                    // retn
-            8B 85 ?? ?? ?? ??     // mov eax, [rbp+100430h+var_10029C]
-            D1 E8                 // shr eax, 1
-            3D FF 7F 00 00        // cmp eax, 7FFFh
+            0F 31              // rdtsc
+            33 05 ?? ?? ?? ??  // xor eax, cs:dword_18000D1DF
+            89 C1              // mov ecx, eax
+            85 C9              // test ecx, ecx
+            75 ??              // jnz short loc_180004767
+            B9 B9 79 37 9E     // mov ecx, 9E3779B9h
+            89 C8              // mov eax, ecx
+            C1 E0 0D           // shl eax, 0Dh
+            31 C1              // xor ecx, eax
+            89 C8              // mov eax, ecx
+            C1 E8 11           // shr eax, 11h
+            31 C1              // xor ecx, eax
         }
 
-        // ChaCha/Salsa20 'expa' constant: sub_1800D97F0 @ 0x1800D9855 (32/44 bytes fixed, 1x in sample)
+        // anti analysis: sub_180005CA0 @ 0x180005CB4 (20/26 bytes fixed, 1x in sample)
         $c2 = {
-            48 8D 05 ?? ?? ?? ??  // lea rax, aExpand32ByteK
-            48 89 45 ??           // mov [rbp+90h+var_D0], rax
-            B0 01                 // mov al, 1
-            24 01                 // and al, 1
-            88 45 ??              // mov [rbp+90h+var_C5], al
-            C7 45 ?? 65 78 70 61  // mov [rbp+90h+var_C4], 61707865h
-            48 8D 05 ?? ?? ?? ??  // lea rax, aExpand32ByteK
-            48 83 C0 04           // add rax, 4
-            48 89 45 ??           // mov [rbp+90h+var_C0], rax
-            B0 01                 // mov al, 1
-            24 01                 // and al, 1
+            48 8B 7B 60     // mov rdi, [rbx+60h]
+            E8 ?? ?? ?? ??  // call sub_18000524B
+            3D 59 DA 22 79  // cmp eax, 7922DA59h
+            74 ??           // jz short loc_180005CC9
+            48 8B 36        // mov rsi, [rsi]
+            EB ??           // jmp short loc_180005CB0
+            48 8B 43 30     // mov rax, [rbx+30h]
+            C3              // retn
         }
 
     condition:
         uint16(0) == 0x5A4D and
-        filesize < 23MB and
+        filesize < 130KB and
         pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 1 of ($s*) and 1 of ($c*) )
+            or 2 of ($c*)
+        )
+}
+
+import "pe"
+
+rule MAL_Win64_Loader_ApiHash_C023169E : malware loader backdoor api_hashing
+{
+    meta:
+        description         = "Detects a 64-bit evasive loader or backdoor using API-hash routines and anti-analysis checks."
+        author              = "Pushpendra Bharala"
+        date                = "2026-12-04"
+        hash                = "c023169e7fec35b361b82a26d770d0b711baf33f7d6a46f69ba4600f1873338a"
+        md5                 = "d77cbcd61519615441a563d12dae8c18"
+        classification      = "MALWARE"
+        malware_type        = "Evasive loader / backdoor (API hashing, anti-analysis)"
+        confidence          = "84%"
+        generalization      = "balanced"
+        file_type           = "PE DLL"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "\"5!8RUSvs~q" ascii // distinctive author string - StartAddress
+        $s2 = ">\x0D\nyIP)t&?0" ascii // distinctive author string - StartAddress
+        $s3 = "viQXXL" ascii // distinctive author string - StartAddress
+
+        // TEA/XTEA/XXTEA delta (also golden-ratio hashing): sub_180004DFF @ 0x180004DFF (28/33 bytes fixed, 1x in sample)
+        $c1 = {
+            0F 31              // rdtsc
+            33 05 ?? ?? ?? ??  // xor eax, cs:dword_18000CCEC
+            89 C1              // mov ecx, eax
+            85 C9              // test ecx, ecx
+            75 ??              // jnz short loc_180004E12
+            B9 B9 79 37 9E     // mov ecx, 9E3779B9h
+            89 C8              // mov eax, ecx
+            C1 E0 0D           // shl eax, 0Dh
+            31 C1              // xor ecx, eax
+            89 C8              // mov eax, ecx
+            C1 E8 11           // shr eax, 11h
+            31 C1              // xor ecx, eax
+        }
+
+        // anti analysis: sub_180004433 @ 0x180004447 (20/26 bytes fixed, 1x in sample)
+        $c2 = {
+            48 8B 7B 60     // mov rdi, [rbx+60h]
+            E8 ?? ?? ?? ??  // call loc_18000559F
+            3D 27 B5 80 80  // cmp eax, 8080B527h
+            74 ??           // jz short loc_18000445C
+            48 8B 36        // mov rsi, [rsi]
+            EB ??           // jmp short loc_180004443
+            48 8B 43 30     // mov rax, [rbx+30h]
+            C3              // retn
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 122KB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 2 of ($s*) and 1 of ($c*) )
+            or 2 of ($c*)
+        )
+}
+
+import "pe"
+
+rule MAL_Win64_Loader_Injector_6C049289 : malware loader injector
+{
+    meta:
+        description         = "Detects a 64-bit Windows loader that XOR-decrypts data, dynamically resolves functions, and handles executable-path files."
+        author              = "Pushpendra Bharala"
+        date                = "2026-12-04"
+        hash                = "6c04928965d51c812150cad1ce65d7eaa58d450f3870083e6cf5ac43f4dc015e"
+        md5                 = "47d772de53fd3c3dca05893e3592c9a3"
+        classification      = "MALWARE"
+        malware_type        = "Loader / injector (AI-raised)"
+        confidence          = "86%"
+        generalization      = "balanced"
+        file_type           = "PE DLL"
+        signature           = "sample: invalid - file modified after signing - digest mismatch (TRUST_E_BAD_DIGEST)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "vector<T> too long" ascii // distinctive author string - sub_1800012D0
+        $s2 = "list<T> too long" ascii // distinctive author string - sub_180002930
+        $s3 = "invalid string position" ascii // distinctive author string - _get_executable_path
+        $s4 = "bad function call" ascii // distinctive author string - _throw_bad_function_call
+        $s5 = "string too long" ascii // distinctive author string - sub_180002100
+        $s6 = "bad allocation" ascii // distinctive author string - sub_1800041B0
+        $s7 = "bad exception" ascii // distinctive author string - sub_180004F00
+        $s8 = "bad array new length" ascii // distinctive author string - sub_180004210
+
+        // XOR decryption loop: sub_180022240 @ 0x1800225AE (21/23 bytes fixed, 1x in sample)
+        $c1 = {
+            41 FF C1     // inc r9d
+            48 8D 0C 18  // lea rcx, [rax+rbx]
+            83 E0 1F     // and eax, 1Fh
+            8A 44 05 ??  // mov al, [rbp+rax+57h+var_A8]
+            30 01        // xor [rcx], al
+            44 3B CF     // cmp r9d, edi
+            72 ??        // jb short loc_1800225AB
+            33 C0        // xor eax, eax
+        }
+
+        // dynamic resolution: _load_cef2623_interface @ 0x180001ED0 (41/44 bytes fixed, 2x in sample)
+        $c2 = {
+            48 85 C0        // test rax, rax
+            74 ??           // jz short loc_180001EEA
+            FF D0           // call rax
+            48 8B 4B 08     // mov rcx, [rbx+8]
+            48 89 43 08     // mov [rbx+8], rax
+            48 85 C9        // test rcx, rcx
+            74 ??           // jz short loc_180001EEA
+            48 8B 01        // mov rax, [rcx]
+            FF 10           // call qword ptr [rax]
+            90              // nop
+            48 83 7B 08 00  // cmp qword ptr [rbx+8], 0
+            40 0F 95 C7     // setnz dil
+            48 8B 44 24 ??  // mov rax, [rsp+78h+var_18]
+            48 83 F8 08     // cmp rax, 8
+        }
+
+        // file: _get_executable_path @ 0x180001B0A (39/43 bytes fixed, 1x in sample)
+        $c3 = {
+            4C 89 4B 10     // mov [rbx+10h], r9
+            48 83 7B 18 08  // cmp qword ptr [rbx+18h], 8
+            72 ??           // jb short loc_180001B1A
+            48 8B 03        // mov rax, [rbx]
+            EB ??           // jmp short loc_180001B1D
+            48 8B C3        // mov rax, rbx
+            66 42 89 3C 48  // mov [rax+r9*2], di
+            48 8B C3        // mov rax, rbx
+            48 8B 5C 24 ??  // mov rbx, [rsp+38h+arg_10]
+            48 8B 74 24 ??  // mov rsi, [rsp+38h+arg_18]
+            48 83 C4 30     // add rsp, 30h
+            5F              // pop rdi
+            C3              // retn
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 252KB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 6 of ($s*) and 1 of ($c*) )
+            or 2 of ($c*)
+        )
+}
+
+import "pe"
+
+rule MAL_Win32_RAT_ChaChaCipher_204B28EC : malware rat
+{
+    meta:
+        description         = "Detects 32-bit Windows malware using the ChaCha/Salsa20 constant in its code patterns."
+        author              = "Pushpendra Bharala"
+        date                = "2026-12-04"
+        hash                = "204b28ec3ee58063b394bda7d957566bbfac50d816d860d239b165dd478056be"
+        md5                 = "a650d7f8fd5f4966d37de306845bf6e8"
+        classification      = "MALWARE"
+        malware_type        = "Ransomware \x14 likely AsyncRAT / DcRAT"
+        confidence          = "97%"
+        family_hint         = "AsyncRAT / DcRAT (asyncclient, masterkey)"
+        generalization      = "balanced"
+        file_type           = "PE DLL"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=" ascii // distinctive author string - sub_1012ADE0
+        $s2 = "ConvertInterfaceIndexToLuidConvertInterfaceLuidToNameW\\" ascii // distinctive author string - sub_100A9AC0
+        $s3 = "ConvertInterfaceNameToLuidWConvertInterfaceLuidToIndex" ascii // distinctive author string - sub_100BAB00
+        $s4 = "expected return type of startFn to be 'u8', 'noreturn', '!noreturn', 'void', or '!void'" ascii // distinctive author string - sub_101206E0
+        $s5 = "Failed to read debug info from filesystem, trace may be incomplete" ascii // distinctive author string - sub_10010570
+        $s6 = "Ran out of memory loading debug info, trace may be incomplete" ascii // distinctive author string - sub_10011440
+        $s7 = "cmd.exe /d /e:ON /v:OFF /c \"" ascii // executable or script name - sub_100EB040
+        $s8 = "(additional stack frames may have been skipped...)" ascii // distinctive author string - sub_10003430
+        $s9 = "additional stack frames skipped due to buffer size limitations...)" ascii // distinctive author string - sub_100049B0
+        $s10 = "index out of bounds: index , len integer overflow" ascii // distinctive author string - sub_100A3640
+
+        // ChaCha/Salsa20 'expa' constant: sub_100D2C60 @ 0x100D2D22 (30/43 bytes fixed, 1x in sample)
+        $c1 = {
+            8B 45 ??              // mov eax, [ebp+var_54]
+            89 85 ?? ?? ?? ??     // mov [ebp+var_88], eax
+            8B 85 ?? ?? ?? ??     // mov eax, [ebp+var_A4]
+            C7 45 ?? 65 78 70 61  // mov [ebp+var_50], 61707865h
+            C7 45 ?? 6E 64 20 33  // mov [ebp+var_4C], 3320646Eh
+            C7 45 ?? 32 2D 62 79  // mov [ebp+var_48], 79622D32h
+            C7 45 ?? 74 65 20 6B  // mov [ebp+var_44], 6B206574h
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 22MB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        ( 7 of ($s*) and 1 of ($c*) )
+}
+
+import "pe"
+
+rule MAL_Win64_Loader_ApiHashing_EF942295 : malware loader backdoor rust
+{
+    meta:
+        description         = "Detects a Rust 64-bit evasive loader/backdoor through code patterns for hashed dynamic API resolution and anti-analysis."
+        author              = "Pushpendra Bharala"
+        date                = "2026-12-04"
+        hash                = "ef9422956ab509d72c9f53b33be961f11e83c191f2b73531061683888ca88876"
+        md5                 = "cd151d208abaf73db27ba6bec4ad0679"
+        classification      = "MALWARE"
+        malware_type        = "Evasive loader / backdoor (API hashing, anti-analysis)"
+        confidence          = "84%"
+        generalization      = "balanced"
+        file_type           = "PE EXE"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "punycode{EmptyInvalidDigitPosOverflowNegOverflowZero" ascii // distinctive author string - _format_punycode_error
+        $s2 = "`fmt::Error` from `SizeLimitedFmtAdapter` was discarded" ascii // distinctive author string - sub_140014FD2
+        $s3 = "`fmt::Error`s should be impossible without a `fmt::Formatter`" ascii // distinctive author string - sub_1400134CC
+        $s4 = "note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace." ascii // distinctive author string - _format_rust_stack_backtrace
+        $s5 = "called `Option::unwrap()` on a `None` value" ascii // distinctive author string - sub_140029FC0
+        $s6 = "called `Result::unwrap()` on an `Err` value" ascii // distinctive author string - _parse_input
+        $s7 = "internal error: entered unreachable code" ascii // distinctive author string - sub_140010B08
+        $s8 = "__rust_begin_short_backtrace" ascii // distinctive author string - sub_14000A610
+        $s9 = "__rust_end_short_backtrace" ascii // distinctive author string - sub_14000A610
+        $s10 = "panic in a function that cannot unwind" ascii // distinctive author string - sub_14002A346
+
+        // dynamic resolution: _set_current_thread_description @ 0x140008D24 (30/43 bytes fixed, 1x in sample)
+        $c1 = {
+            48 85 C0              // test rax, rax
+            4C 8D 05 ?? ?? ?? ??  // lea r8, _set_last_error
+            4C 0F 45 C0           // cmovnz r8, rax
+            EB ??                 // jmp short loc_140008D3B
+            4C 8D 05 ?? ?? ?? ??  // lea r8, _set_last_error
+            4C 89 05 ?? ?? ?? ??  // mov cs:off_1400D2068, r8
+            48 89 F9              // mov rcx, rdi
+            48 89 F2              // mov rdx, rsi
+            48 83 C4 20           // add rsp, 20h
+            5F                    // pop rdi
+            5E                    // pop rsi
+            5D                    // pop rbp
+        }
+
+        // dynamic resolution: _query_inline_symbol_info @ 0x140005D3A (38/44 bytes fixed, 1x in sample)
+        $c2 = {
+            4C 89 7C 24 ??        // mov [rsp+1210h+lpMultiByteStr], r15
+            45 31 E4              // xor r12d, r12d
+            48 89 F9              // mov rcx, rdi
+            4C 89 FA              // mov rdx, r15
+            45 31 C0              // xor r8d, r8d
+            4D 89 F9              // mov r9, r15
+            41 FF D6              // call r14
+            83 F8 01              // cmp eax, 1
+            75 ??                 // jnz short loc_140005D63
+            41 FF C5              // inc r13d
+            44 8B A5 ?? ?? ?? ??  // mov r12d, dword ptr [rbp+1190h+MultiByteStr]
+            44 89 EE              // mov esi, r13d
+            44 01 E6              // add esi, r12d
+        }
+
+        // anti analysis: sub_140001FC0 @ 0x1400029F0 (43/44 bytes fixed, 1x in sample)
+        $c3 = {
+            44 8D 1C 08     // lea r11d, [rax+rcx]
+            41 C1 C3 0B     // rol r11d, 0Bh
+            41 31 EB        // xor r11d, ebp
+            45 8D 3C 03     // lea r15d, [r11+rax]
+            41 C1 C7 0E     // rol r15d, 0Eh
+            41 31 F7        // xor r15d, esi
+            43 8D 34 1F     // lea esi, [r15+r11]
+            C1 C6 12        // rol esi, 12h
+            31 CE           // xor esi, ecx
+            48 8B 4C 24 ??  // mov rcx, [rsp+758h+var_700]
+            44 8D 14 0F     // lea r10d, [rdi+rcx]
+            41 C1 C2 08     // rol r10d, 8
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 2MB and
+        pe.is_pe and not pe.is_dll() and
         (
             not pe.is_signed  // unsigned
             or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
@@ -300,17 +598,17 @@ rule MAL_Win64_Ransomware_MAL_Win64_Ransomware_Likely_A_F01869A5 : malware ranso
 
 import "pe"
 
-rule MAL_Win64_Loader_Dropper_18CCA867 : malware loader_dropper
+rule MAL_Win32_Loader_RegistryDropper_1994D73E : malware loader dropper
 {
     meta:
-        description         = "Detects c/c++ Loader / Dropper sample D83E95F36416A52332B3D19448C7B181 via author strings and patterns from sub_18010CC5C, sub_18010B150, sub_18010CFCC"
-        author              = "Pushpendra_bharala"
-        date                = "2026-11-27"
-        hash                = "18cca86737df65fc8d75d6fcbdd8798dc164fa97afc483058665fb3e724e3b5a"
-        md5                 = "d83e95f36416a52332b3d19448c7b181"
+        description         = "Detects a 32-bit Windows loader/dropper with patterns covering API hashing, dynamic resolution, file installation, registry updates, and anti-analysis."
+        author              = "Pushpendra Bharala"
+        date                = "2026-12-05"
+        hash                = "1994d73e3f04cdcc7313ebeabc6b6e060c0a6fb8f02a466bc596dbbb305e6748"
+        md5                 = "d8c1b5c8d1239c6a482536562a4db103"
         classification      = "MALWARE"
         malware_type        = "Loader / Dropper"
-        confidence          = "78%"
+        confidence          = "84%"
         generalization      = "balanced"
         file_type           = "PE DLL"
         signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
@@ -319,74 +617,217 @@ rule MAL_Win64_Loader_Dropper_18CCA867 : malware loader_dropper
 
     strings:
         // Distinctive strings referenced by the sample's own code
-        $s1 = "~EeA]ASaQKNN]QsZ-.0:D" ascii // distinctive author string - sub_18010B390
-        $s2 = "~EqAQTBRmJ_IlOQ\\%21C" ascii // distinctive author string - sub_18010B430
-        $s3 = "~EaV@|XQWKWZHTQQ" ascii // distinctive author string - sub_18010B460
-        $s4 = "-> %s has been unhooked !" ascii // distinctive author string - sub_18010B150
-        $s5 = "uI[GdGYT]JI;" ascii // distinctive author string - sub_18010C580
-        $s6 = "]B[VLPU" ascii // distinctive author string - sub_18010C390
+        $s1 = "Unknown pseudo relocation protocol version %d." ascii // distinctive author string - _apply_pseudo_relocations
+        $s2 = "VirtualQuery failed for %d bytes at address %p" ascii // distinctive author string - _adjust_memory_protections
+        $s3 = "%d bit pseudo relocation at %p out of range, targeting %p, yielding the value %p." ascii // distinctive author string - _apply_pseudo_relocations
+        $s4 = "VirtualProtect failed with code 0x%x" ascii // distinctive author string - _adjust_memory_protections
+        $s5 = "Mingw-w64 runtime failure:" ascii // distinctive author string - _report_mingw_runtime_failure
+        $s6 = "Unknown pseudo relocation bit size %d." ascii // distinctive author string - _apply_pseudo_relocations
+        $s7 = "Address %p has no image-section" ascii // distinctive author string - _adjust_memory_protections
 
-        // code injection / in-memory loading: sub_18010CC5C @ 0x18010CF30 (40/44 bytes fixed, 1x in sample)
+        // API-hashing routine: _copy_install_file_and_update_registry @ 0x6EB42D7C (23/28 bytes fixed, 1x in sample)
         $c1 = {
-            41 0F B6 4C 11 30  // movzx ecx, byte ptr [r9+rdx+30h]
-            48 03 4A 10        // add rcx, [rdx+10h]
-            EB ??              // jmp short loc_18010CED7
-            45 84 C5           // test r13b, r8b
-            74 ??              // jz short loc_18010CF4D
-            48 8B 0A           // mov rcx, [rdx]
-            48 8D 41 FB        // lea rax, [rcx-5]
-            4C 3B D0           // cmp r10, rax
-            74 ??              // jz short loc_18010CED7
-            44 8B 42 24        // mov r8d, [rdx+24h]
-            8B CB              // mov ecx, ebx
-            41 83 E0 0F        // and r8d, 0Fh
-            76 ??              // jbe short loc_18010CF72
-            44 8B C9           // mov r9d, ecx
+            FF D0                    // call eax
+            83 EC 0C                 // sub esp, 0Ch
+            C7 04 24 75 38 00 3E     // mov [esp+0Ch+hModule], 3E003875h
+            E8 ?? ?? ?? ??           // call sub_6EB4171F
+            C7 44 24 ?? 1D C9 68 57  // mov [esp+0Ch+lpFilename], 5768C91Dh
+            89 04 24                 // mov [esp+0Ch+hModule], eax
         }
 
-        // code injection / in-memory loading: sub_18010B150 @ 0x18010B1E1 (31/37 bytes fixed, 1x in sample)
+        // API-hashing routine: StartAddress @ 0x6EB44647 (26/35 bytes fixed, 1x in sample)
         $c2 = {
-            FF C0           // inc eax
-            89 44 24 ??     // mov [rsp+78h+var_48], eax
-            83 7C 24 ?? 04  // cmp [rsp+78h+var_48], 4
-            7D ??           // jge short loc_18010B20C
-            48 63 44 24 ??  // movsxd rax, [rsp+78h+var_48]
-            8B 4C 24 ??     // mov ecx, [rsp+78h+var_48]
-            83 C1 04        // add ecx, 4
-            48 63 C9        // movsxd rcx, ecx
-            48 8B 54 24 ??  // mov rdx, [rsp+78h+var_38]
-            0F B6 04 02     // movzx eax, byte ptr [rdx+rax]
+            C7 04 24 75 38 00 3E     // mov [esp+0A88h+lpMutexAttributes], 3E003875h
+            E8 ?? ?? ?? ??           // call sub_6EB4171F
+            89 45 ??                 // mov [ebp+var_10], eax
+            83 7D ?? 00              // cmp [ebp+var_10], 0
+            74 ??                    // jz short loc_6EB446C2
+            C7 44 24 ?? 66 AF 9D AF  // mov [esp+0A88h+bInitialOwner], 0AF9DAF66h
+            8B 45 ??                 // mov eax, [ebp+var_10]
+            89 04 24                 // mov [esp+0A88h+lpMutexAttributes], eax
         }
 
-        // code injection / in-memory loading: sub_18010CFCC @ 0x18010CFDF (34/41 bytes fixed, 1x in sample)
+        // dynamic resolution: sub_6EB448E3 @ 0x6EB44965 (34/44 bytes fixed, 1x in sample)
         $c3 = {
-            48 8B D9           // mov rbx, rcx
-            74 ??              // jz short loc_18010D035
-            33 FF              // xor edi, edi
-            39 79 0C           // cmp [rcx+0Ch], edi
-            76 ??              // jbe short loc_18010D023
-            48 8B 03           // mov rax, [rbx]
-            44 8B 04 B8        // mov r8d, [rax+rdi*4]
-            45 85 C0           // test r8d, r8d
-            74 ??              // jz short loc_18010D01C
-            33 D2              // xor edx, edx
-            8D 4A 5A           // lea ecx, [rdx+5Ah]
-            FF 15 ?? ?? ?? ??  // call cs:OpenThread
-            48 8B F0           // mov rsi, rax
-            48 85 C0           // test rax, rax
+            8D 45 ??              // lea eax, [ebp+ProcName]
+            89 44 24 ??           // mov [esp+68h+lpProcName], eax
+            8B 45 ??              // mov eax, [ebp+hModule]
+            89 04 24              // mov [esp+68h+lpLibFileName], eax
+            A1 ?? ?? ?? ??        // mov eax, ds:__imp_GetProcAddress
+            FF D0                 // call eax
+            83 EC 08              // sub esp, 8
+            89 45 ??              // mov [ebp+lpAddress], eax
+            C7 45 ?? EF BE AD DE  // mov [ebp+var_48], 0DEADBEEFh
+            8B 45 ??              // mov eax, [ebp+var_48]
+            3D FE CA AD DE        // cmp eax, 0DEADCAFEh
+            0F 94 C0              // setz al
+        }
+
+        // dynamic resolution: sub_6EB44A23 @ 0x6EB44AA5 (34/44 bytes fixed, 1x in sample)
+        $c4 = {
+            8D 45 ??              // lea eax, [ebp+ProcName]
+            89 44 24 ??           // mov [esp+68h+lpProcName], eax
+            8B 45 ??              // mov eax, [ebp+hModule]
+            89 04 24              // mov [esp+68h+lpModuleName], eax
+            A1 ?? ?? ?? ??        // mov eax, ds:__imp_GetProcAddress
+            FF D0                 // call eax
+            83 EC 08              // sub esp, 8
+            89 45 ??              // mov [ebp+lpAddress], eax
+            C7 45 ?? BE BA FE CA  // mov [ebp+var_4C], 0CAFEBABEh
+            8B 45 ??              // mov eax, [ebp+var_4C]
+            3D EF BE AD DE        // cmp eax, 0DEADBEEFh
+            0F 94 C0              // setz al
+        }
+
+        // anti analysis: sub_6EB41014 @ 0x6EB41149 (30/43 bytes fixed, 1x in sample)
+        $c5 = {
+            85 C0                    // test eax, eax
+            74 ??                    // jz short loc_6EB4116C
+            A1 ?? ?? ?? ??           // mov eax, ds:off_6EB5B158
+            8B 55 ??                 // mov edx, [ebp+arg_8]
+            89 54 24 ??              // mov [esp+58h+var_50], edx
+            C7 44 24 ?? 02 00 00 00  // mov [esp+58h+Last], 2
+            8B 55 ??                 // mov edx, [ebp+arg_0]
+            89 14 24                 // mov [esp+58h+dwMilliseconds], edx
+            FF D0                    // call eax
+            83 EC 0C                 // sub esp, 0Ch
+            A1 ?? ?? ?? ??           // mov eax, ds:dword_6EB6A000
+            83 C0 01                 // add eax, 1
         }
 
     condition:
         uint16(0) == 0x5A4D and
-        filesize < 3MB and
+        filesize < 120MB and
         pe.is_pe and pe.is_dll() and
         (
             not pe.is_signed  // unsigned
             or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
         ) and
         (
-            ( 4 of ($s*) and 1 of ($c*) )
+            ( 5 of ($s*) and 1 of ($c*) )
             or 2 of ($c*)
         )
 }
+rule MAL_Win64_MZER_BOF_Backdoor
+{
+    meta:
+        description = "pe2shc-style MZER reflective C++ backdoor with HTTP(S)/proxy C2, ip.sb lookup and Beacon-compatible BOF loader"
+		author = "Pushpendra Bharala"
+        date = "2026-12-06"
+        hash1 = "1dc82b70ac974175901a49e12fa00fd6"
+        hash2 = "528492e8256d14adfaf55370ec25a4a8"
+        hash3 = "5f65c76067f4314821992e7601e86445"
+        hash4 = "6f48e69e2d8f51e793f3060d2b3b6eed"
+    strings:
+        // MZER ; call $+5 ; pop rcx ; sub rcx,9 ; mov rax,rcx ; add rax,imm32 ; call rax ; ret
+        $stub   = { 4D 5A 45 52 E8 00 00 00 00 59 48 83 E9 09 48 8B C1 48 05 ?? ?? ?? ?? FF D0 C3 }
+        $ipsb   = "Host: ip.sb" ascii
+        $ua     = "User-Agent: curl/8.4.0" ascii
+        $part   = "part-%zu" ascii
+        $dll    = "ExceptionDPI.dll" ascii
+        $proxy  = "Proxy-Connection: Keep-Alive" ascii
+        // "__imp_Beacon" XOR 0xAA
+        $bof_x  = { F5 F5 C3 C7 DA F5 E8 CF CB C9 C5 C4 }
+        // "__imp_toWideChar" XOR 0xAA
+        $bof_x2 = { F5 F5 C3 C7 DA F5 DE C5 FD C3 CE CF E9 C2 CB D8 }
+    condition:
+        ($stub at 0 and 2 of ($ipsb, $ua, $part, $dll, $proxy, $bof_x, $bof_x2))
+        or (uint16(0) == 0x5A4D and $bof_x and $bof_x2 and 2 of ($ipsb, $ua, $part, $dll))
+}
 
+rule MAL_Win64_ConfigIni_Loader_FakeKrita
+{
+    meta:
+        description = "Fake Krita module (krita_main export, internal name one_demo.exe): config.ini -> custom base64 -> RC4 x2 -> CreateThread"
+        author = "Pushpendra Bharala"
+		date = "2026-12-06"
+        hash1 = "0366fcb7f998d4f59141775b9804fdb9"
+    strings:
+        $b64 = "yxwvutsrqponmlkjihgfedcba98765/+YXWVUTSRQPONMLKzABCDEFGHIJ01234Z@" ascii
+        $int = "one_demo.exe" ascii
+    condition:
+        uint16(0) == 0x5A4D and filesize < 2MB and
+        ( (pe.exports("krita_main") and ($b64 or $int)) or ($b64 and $int) )
+}
+
+rule MAL_Win64_ConfigIni_Loader_FakeSbieDll
+{
+    meta:
+        description = "Fake Sandboxie SbieDll.dll (internal SbieDll_sa.dll): config.ini -> base64 -> XOR16 -> NtAllocateVirtualMemory/NtCreateThreadEx"
+        date = "2026-12-06"
+		author = "Pushpendra Bharala"
+        hash1 = "f5464f0ddb0c638e8d094b3a9f0de4ea"
+    strings:
+        $int  = "SbieDll_sa.dll" ascii
+        $n1   = "NtCreateThreadEx" ascii
+        $n2   = "NtWriteVirtualMemory" ascii
+        $n3   = "NtAllocateVirtualMemory" ascii
+        $dec  = "Account Details" wide
+        // 16-byte XOR key
+        $key  = { 66 A8 FB 2B D1 A8 FB CA D7 86 AA 96 FF 7D E7 9A }
+    condition:
+        uint16(0) == 0x5A4D and filesize < 2MB and
+        (
+            ($int and pe.exports("SbieDll_Hook")) or
+            (pe.exports("SbieDll_Hook") and pe.exports("ooool")) or
+            ($key and 2 of ($n*)) or
+            ($int and 2 of ($n*) and $dec)
+        )
+}
+
+rule MAL_Win64_Pioneer_WhatsApp_GitHub_Module
+{
+    meta:
+        description = "MemoryModulePP-based loader / pioneer.dll 'bof-whatsapp_download' module: GitHub API downloader, python-3.12 dropper, sched task, WhatsApp restart"
+        date = "2026-12-06"
+		author = "Pushpendra Bharala"
+        hash1 = "1a2459d806d9ef8bbb75db7258bbb592"
+        hash2 = "9400ea67444f7ae22f78d6f6eff0be73"
+    strings:
+        $pdb1 = "\\hkws\\Release\\pioneer.pdb" ascii
+        $pdb2 = "\\MemoryModulePP\\" ascii
+        $bof  = "bof-whatsapp_download" ascii
+        $ua   = "WinHTTP-GitHub-Downloader" wide
+        $hdr  = "X-GitHub-Api-Version: 2022-11-28" wide
+        $py   = "python-3.12.zip" ascii wide
+        $wa   = "WhatsApp.Root.exe" ascii
+        $pipe = "\\\\.\\pipe\\p%lu" ascii
+        $sid  = "XML can't find the sid placeholder" ascii
+    condition:
+        uint16(0) == 0x5A4D and
+        ( $pdb1 or $bof or ($ua and $hdr) or ($pdb2 and 2 of ($py, $wa, $pipe, $sid)) )
+}
+
+rule HKTL_Win64_Go_SMBFile_Downloader
+{
+    meta:
+        description = "Go 'SMBFile' tool (go-smb2 + NTLM) for listing and downloading files from remote SMB shares"
+        date = "2026-12-06"
+		author = "Pushpendra Bharala"
+        hash1 = "93cae954878c4bee121a71a132f4a3c1"
+        hash2 = "c1f371016564b09afa673e2c41630fd3"
+    strings:
+        $mod  = "path\tSMBFile" ascii
+        $mod2 = "mod\tSMBFile" ascii
+        $smb  = "github.com/hirochachacha/go-smb2" ascii
+        $f1   = "main.DownloadFile" ascii
+        $f2   = "main.ListDir" ascii
+    condition:
+        uint16(0) == 0x5A4D and $smb and ($mod or $mod2 or ($f1 and $f2))
+}
+
+rule HKTL_Win64_Go_ChromeCookie_KeyStealer
+{
+    meta:
+        description = "Go chrome-cookie get_key tool: reads Chrome Local State encrypted_key and decrypts via DPAPI"
+        date = "2026-12-06"
+		author = "Pushpendra Bharala"
+        hash1 = "f623e1969e3a4c86ae18169984d85c6b"
+    strings:
+        $src = "chrome-cookie/get_key.go" ascii
+        $fn  = "main.dpApiDecrypt" ascii
+        $blb = "main.dataBlob" ascii
+        $ek  = "encrypted_key" ascii
+    condition:
+        uint16(0) == 0x5A4D and ($src or ($fn and $blb and $ek))
+}
