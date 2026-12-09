@@ -831,3 +831,113 @@ rule HKTL_Win64_Go_ChromeCookie_KeyStealer
     condition:
         uint16(0) == 0x5A4D and ($src or ($fn and $blb and $ek))
 }
+
+import "pe"
+
+rule MAL_Win64_Hacktool_C2Implant_5B3E56BF : malware hacktool c2 rust
+{
+    meta:
+        description         = "Detects a Rust C2 implant with code patterns for XOR decryption, code injection or in-memory loading, and dynamic API resolution."
+        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        date                = "2026-12-09"
+        hash                = "5b3e56bf299b067247eb4fb9d157701699c894795e67ba61cfeb19b3ad5c0a72"
+        md5                 = "7480cd28539c2398685b88a81b475959"
+        classification      = "MALWARE"
+        malware_type        = "Hacktool / C2 implant"
+        confidence          = "97%"
+        generalization      = "balanced"
+        file_type           = "PE EXE"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "fatal runtime error: failed to register fls atexit hook, aborting" ascii // suspicious keyword - sub_14005B880
+        $s2 = "FFDHE2048FFDHE3072FFDHE4096FFDHE6144FFDHE8192MLKEM512MLKEM768MLKEM1024secp256r1MLKEM768X25519MLKEM768\x0DNamedGroup(0x" ascii // distinctive author string - sub_14003B440
+        $s3 = "expectedpresentedSSLv2SSLv3TLSv1_0TLSv1_1TLSv1_2TLSv1_3DTLSv1_0DTLSv1_2DTLSv1_3" ascii // distinctive author string - sub_1400938F0
+        $s4 = "hyper::ext::h1_reason_phrase::ReasonPhraseInit" ascii // distinctive author string - sub_1400B3B00
+        $s5 = "cannot decrypt peer's message" ascii // suspicious keyword - sub_1400E85D0
+        $s6 = "hyper_util::client::legacy::connect::http::HttpInfo" ascii // distinctive author string - sub_1400DF030
+        $s7 = "reqwest::config::RequestConfig<reqwest::config::TotalTimeout>" ascii // distinctive author string - sub_1400A2990
+        $s8 = "signature_algorithm_idpublic_key_algorithm_idHel" ascii // distinctive author string - sub_1400939F0
+        $s9 = "NamedCurvesecp256r1secp384r1secp521r1X25519X448" ascii // distinctive author string - sub_14003B5A0
+        $s10 = "A Tokio 1.x context was found, but IO is disabled. Call `enable_io` on the runtime builder to enable IO." ascii // distinctive author string - sub_140041A20
+
+        // XOR decryption loop: sub_1401AD50D @ 0x1401AD70A (44/44 bytes fixed, 1x in sample)
+        $c1 = {
+            41 C1 C3 0C  // rol r11d, 0Ch
+            44 01 F7     // add edi, r14d
+            41 31 F8     // xor r8d, edi
+            41 C1 C0 0C  // rol r8d, 0Ch
+            44 01 D9     // add ecx, r11d
+            41 31 CD     // xor r13d, ecx
+            41 C1 C5 08  // rol r13d, 8
+            44 01 C2     // add edx, r8d
+            41 31 D6     // xor r14d, edx
+            41 C1 C6 08  // rol r14d, 8
+            44 01 EE     // add esi, r13d
+            41 31 F3     // xor r11d, esi
+            41 C1 C3 07  // rol r11d, 7
+        }
+
+        // code injection / in-memory loading: sub_140016200 @ 0x14001656C (38/42 bytes fixed, 1x in sample)
+        $c2 = {
+            4C 8B 7C 24 ??  // mov r15, [rsp+1C8h+lpCommandLine+8]
+            4C 8B 74 24 ??  // mov r14, qword ptr [rsp+1C8h+var_158]
+            48 83 F8 FF     // cmp rax, 0FFFFFFFFFFFFFFFFh
+            74 ??           // jz short loc_1400165C6
+            48 8B 4C 24 ??  // mov rcx, qword ptr [rsp+1C8h+var_158+8]
+            48 89 06        // mov [rsi], rax
+            4C 89 7E 08     // mov [rsi+8], r15
+            4C 89 76 10     // mov [rsi+10h], r14
+            48 89 4E 18     // mov [rsi+18h], rcx
+            48 8B 17        // mov rdx, [rdi]
+            48 85 D2        // test rdx, rdx
+        }
+
+        // dynamic resolution: sub_14005A1E0 @ 0x14005A458 (42/44 bytes fixed, 1x in sample)
+        $c3 = {
+            80 E2 0F        // and dl, 0Fh
+            44 8D 42 30     // lea r8d, [rdx+30h]
+            44 8D 4A 37     // lea r9d, [rdx+37h]
+            80 FA 0A        // cmp dl, 0Ah
+            41 0F B6 D0     // movzx edx, r8b
+            45 0F B6 C1     // movzx r8d, r9b
+            44 0F 42 C2     // cmovb r8d, edx
+            44 88 44 0D ??  // mov [rbp+rcx+60h+var_91], r8b
+            C1 E8 08        // shr eax, 8
+            74 ??           // jz short loc_14005A4A0
+            48 83 C1 FE     // add rcx, 0FFFFFFFFFFFFFFFEh
+            48 83 F9 20     // cmp rcx, 20h
+        }
+
+        // dynamic resolution: sub_14005C310 @ 0x14005C344 (30/43 bytes fixed, 1x in sample)
+        $c4 = {
+            48 85 C0              // test rax, rax
+            4C 8D 05 ?? ?? ?? ??  // lea r8, sub_14005C380
+            4C 0F 45 C0           // cmovnz r8, rax
+            EB ??                 // jmp short loc_14005C35B
+            4C 8D 05 ?? ?? ?? ??  // lea r8, sub_14005C380
+            4C 89 05 ?? ?? ?? ??  // mov cs:off_1402AB618, r8
+            48 89 F9              // mov rcx, rdi
+            48 89 F2              // mov rdx, rsi
+            48 83 C4 20           // add rsp, 20h
+            5F                    // pop rdi
+            5E                    // pop rsi
+            5D                    // pop rbp
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 6MB and
+        pe.is_pe and not pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 7 of ($s*) and 1 of ($c*) )
+            or 2 of ($c*)
+        )
+}
