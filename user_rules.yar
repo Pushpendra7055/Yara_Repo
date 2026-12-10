@@ -941,3 +941,100 @@ rule MAL_Win64_Hacktool_C2Implant_5B3E56BF : malware hacktool c2 rust
             or 2 of ($c*)
         )
 }
+
+import "pe"
+
+rule MAL_Win64_XMRig_miner_B01686B5 : XMRig_miner
+{
+    meta:
+        description         = "Detects c/c++ Ransomware sample FA2F508C7973B0F5408809C6B892BCF3.fil via author strings and patterns from sub_1403276DA, sub_14027B360, sub_140373A10"
+        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        date                = "2026-12-10"
+        hash                = "b01686b56edaf7bcc384280cb7d0d605a733cbfae25d7ffafcc30706f9cbf550"
+        md5                 = "fa2f508c7973b0f5408809c6b892bcf3"
+        classification      = "PUP"
+        malware_type        = "XMRig_miner"
+        confidence          = "97%"
+        family_hint         = "XMRig miner (--donate-level, stratum+tcp://, randomx, cryptonight)"
+        generalization      = "balanced"
+        file_type           = "PE EXE"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "no valid configuration found, try https://mshv1.com/wizard" ascii // URL - sub_1400EF120
+        $s2 = "Wallet address and spend key don't match." ascii // suspicious keyword - sub_14008F170
+        $s3 = "%PROGRAMFILES%\\NVIDIA Corporation\\NVSMI\\nvml.dll" ascii // executable or script name - sub_1400ED5C0
+        $s4 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" ascii // distinctive author string - sub_1402D7840
+        $s5 = "!(imattr->iflags & HWLOC_IMATTR_FLAG_CONVENIENCE)" ascii // distinctive author string - sub_1402B2860
+        $s6 = "%sbusid=%04x:%02x:%02x.%01x%sid=%04x:%04x%sclass=%04x(%s)%s" ascii // distinctive author string - sub_1402AE790
+        $s7 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz" ascii // distinctive author string - sub_14005D660
+        $s8 = "89TxfrUmqJJcb1V124WsUzA78Xa3UYHt7Bg8RGMhXVeZYPN8cE5CZEk58Y1m23ZMLHN7wYeJ9da5n5MXharEjrm41hSnWHL" ascii // distinctive author string - sub_14010CFC0
+        $s9 = "CBA@GFEDKJIHONMLSRQPWVUT[ZYX_^]\\cba`gfedkjihonmlsrqpwvut{zyx" ascii // distinctive author string - sub_1402ED214
+        $s10 = "SSL_CTX_use_certificate_chain_file(\"%s\") failed." ascii // distinctive author string - sub_140174EB0
+
+        // ROR-13 hashing loop (API hashing): sub_1403276DA @ 0x140327C9F (39/44 bytes fixed, 1x in sample)
+        $c1 = {
+            44 31 F7                          // xor edi, r14d
+            01 FA                             // add edx, edi
+            69 BC 24 ?? ?? ?? ?? B9 00 00 00  // imul edi, [rsp+4F8h+var_340], 0B9h
+            C1 E6 10                          // shl esi, 10h
+            C1 CA 09                          // ror edx, 9
+            03 54 24 ??                       // add edx, [rsp+4F8h+var_4CC]
+            0F B7 FF                          // movzx edi, di
+            01 FE                             // add esi, edi
+            41 8B BF EC 00 00 00              // mov edi, [r15+0ECh]
+            41 33 7F 64                       // xor edi, [r15+64h]
+            01 F7                             // add edi, esi
+        }
+
+        // code injection / in-memory loading: sub_14027B360 @ 0x14027B447 (42/44 bytes fixed, 1x in sample)
+        $c2 = {
+            66 0F 73 D8 08  // psrldq xmm0, 8
+            66 0F D4 D0     // paddq xmm2, xmm0
+            66 48 0F 7E D7  // movq rdi, xmm2
+            41 39 C2        // cmp r10d, eax
+            74 ??           // jz short loc_14027B48D
+            89 C2           // mov edx, eax
+            48 C1 E2 04     // shl rdx, 4
+            41 8B 14 10     // mov edx, [r8+rdx]
+            48 01 D7        // add rdi, rdx
+            8D 50 01        // lea edx, [rax+1]
+            44 39 D2        // cmp edx, r10d
+            73 ??           // jnb short loc_14027B48D
+            48 C1 E2 04     // shl rdx, 4
+        }
+
+        // code injection / in-memory loading: sub_140373A10 @ 0x140373A18 (38/44 bytes fixed, 1x in sample)
+        $c3 = {
+            56                    // push rsi
+            53                    // push rbx
+            48 83 EC 40           // sub rsp, 40h
+            48 89 D7              // mov rdi, rdx
+            48 8B 15 ?? ?? ?? ??  // mov rdx, cs:hObject
+            49 89 CD              // mov r13, rcx
+            4C 89 C6              // mov rsi, r8
+            4C 89 CD              // mov rbp, r9
+            48 8B 02              // mov rax, [rdx]
+            48 89 44 24 ??        // mov [rsp+78h+var_40], rax
+            31 C0                 // xor eax, eax
+            48 85 FF              // test rdi, rdi
+            74 ??                 // jz short loc_140373A4A
+            83 7F 14 01           // cmp dword ptr [rdi+14h], 1
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 20MB and
+        pe.is_pe and not pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 7 of ($s*) and 1 of ($c*) )
+            or 2 of ($c*)
+        )
+}
