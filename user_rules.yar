@@ -1038,3 +1038,64 @@ rule MAL_Win64_XMRig_miner_B01686B5 : XMRig_miner
             or 2 of ($c*)
         )
 }
+
+import "pe"
+
+rule HackTool_DefenderRemover_PS2EXE
+{
+    meta:
+        description = "Defender Remover (ionuttbara) packaged with PS2EXE: embedded launcher drops Script_Run.ps1, PowerRun.exe and .reg payloads"
+        Author = "Pushpendra Bharala"
+        reference_md5 = "D8BB7A05726982C435558362B9583BBC"
+        reference_sha256 = "64EA442286170F73A9083B52DED50A2EDF8B0F3708FDCBC8B5855C4183B2CE2F"
+        date = "2026-12-14"
+    strings:
+        $ps2exe1 = "PSRunspace-Host" wide
+        $ps2exe2 = "_Launcher.ps1"
+        $l1 = "Script_Run_Payload" ascii
+        $l2 = "$Files[\"PowerRun.exe\"]" ascii
+        $l3 = "$Files[\"Script_Run.ps1\"]" ascii
+        $l4 = "Remove_Defender/" ascii
+        $vi1 = "Defender Remover" wide
+        $vi2 = "ionuttbara" wide
+    condition:
+        uint16(0) == 0x5A4D and pe.imports("mscoree.dll", "_CorExeMain") and
+        ( (1 of ($ps2exe*) and 2 of ($l*)) or (all of ($vi*) and 1 of ($ps2exe*)) )
+}
+
+rule HackTool_DefenderRemover_Scripts
+{
+    meta:
+        description = "Defender Remover dropped scripts / reg payloads (on disk or decoded)"
+        date = "2026-12-14"
+    strings:
+        $a1 = "defenderremoverver" ascii nocase
+        $a2 = "DefenderRemoverVerify" ascii
+        $a3 = "Gallery Inc\\Defender Remover" ascii
+        $a4 = "PowerRun.exe\" -ArgumentList \"regedit.exe /s" ascii
+        $a5 = "PowerRun cmd.exe /k files_removal.bat" ascii
+        $r1 = "[-HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\WinDefend]" ascii
+        $r2 = "[-HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\WdFilter]" ascii
+        $r3 = "\"VulnerableDriverBlocklistEnable\"=dword:00000000" ascii
+        $r4 = "\"SettingsPageVisibility\"=\"hide:windowsdefender;\"" ascii
+    condition:
+        filesize < 2MB and (2 of ($a*) or 2 of ($r*))
+}
+
+rule HackTool_PowerRun_DefenderRemoverCopy
+{
+    meta:
+        description = "PowerRun 1.6 copy shipped in ionuttbara/windows-defender-remover since 2023-09 (git blob a85558626d5e4235c27a17f3675d48634ddf72a0): AutoIt 3.3.6.1 x64 stub, obfuscated AU3 marker, security directory 0x200 off the real WIN_CERTIFICATE so Authenticode fails"
+        sample_sha256 = "A6FA768C4964C328C748558627C20C2BA455E589A1B87CFA3911D197DA1688D2"
+        Author = "Pushpendra Bharala"
+        date = "2026-12-14"
+    strings:
+        $desc = "PowerRun v1.6" wide
+        $au3a = "/AutoIt3ExecuteScript" wide
+        $hdr  = { C1 16 5C 5D BB A8 0B FE 0B 8C D4 70 1C EF 67 6D D4 4F 7E EE 72 3D 00 2D }   // custom AU3 header + tag
+        $tag  = { D4 4F 7E EE 72 3D 00 2D }
+    condition:
+        uint16(0) == 0x5A4D and $desc and $au3a and ($hdr or #tag >= 2) and
+        pe.data_directories[pe.IMAGE_DIRECTORY_ENTRY_SECURITY].virtual_address != 0 and
+        uint16(pe.data_directories[pe.IMAGE_DIRECTORY_ENTRY_SECURITY].virtual_address + 4) != 0x0200
+}
