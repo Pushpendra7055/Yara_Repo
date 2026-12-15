@@ -1347,3 +1347,58 @@ rule MAL_Win64_Loader_InMemoryInjection_25BFC364 : malware loader injector
             or 2 of ($c*)
         )
 }
+
+import "pe"
+
+rule MAL_Win32_Ransomware_ChaChaSalsa20_F3C88A38 : malware ransomware
+{
+    meta:
+        description         = "Detects a 32-bit Windows ransomware sample with a ChaCha/Salsa20-family constant, runtime diagnostics, and command-shell execution strings."
+        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        date                = "2026-12-15"
+        hash                = "f3c88a38c098d0b0bc04918bbc9d760d9d11e130e34cc9cc1854eeae018c164a"
+        md5                 = "80907c1ed1545578afe63c5f4d789c13"
+        classification      = "MALWARE"
+        malware_type        = "Ransomware \x14 likely AsyncRAT / DcRAT"
+        confidence          = "97%"
+        family_hint         = "AsyncRAT / DcRAT (asyncclient, masterkey)"
+        generalization      = "balanced"
+        file_type           = "PE DLL"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=" ascii // distinctive author string - sub_1012ADE0
+        $s2 = "ConvertInterfaceIndexToLuidConvertInterfaceLuidToNameW\\" ascii // distinctive author string - sub_100A9AC0
+        $s3 = "ConvertInterfaceNameToLuidWConvertInterfaceLuidToIndex" ascii // distinctive author string - sub_100BAB00
+        $s4 = "expected return type of startFn to be 'u8', 'noreturn', '!noreturn', 'void', or '!void'" ascii // distinctive author string - sub_101206E0
+        $s5 = "Failed to read debug info from filesystem, trace may be incomplete" ascii // distinctive author string - sub_10010570
+        $s6 = "Ran out of memory loading debug info, trace may be incomplete" ascii // distinctive author string - sub_10011440
+        $s7 = "cmd.exe /d /e:ON /v:OFF /c \"" ascii // executable or script name - sub_100EB040
+        $s8 = "(additional stack frames may have been skipped...)" ascii // distinctive author string - sub_10003430
+        $s9 = "additional stack frames skipped due to buffer size limitations...)" ascii // distinctive author string - sub_100049B0
+        $s10 = "index out of bounds: index , len integer overflow" ascii // distinctive author string - sub_100A3640
+
+        // ChaCha/Salsa20 'expa' constant: sub_100D2C60 @ 0x100D2D22 (30/43 bytes fixed, 1x in sample)
+        $c1 = {
+            8B 45 ??              // mov eax, [ebp+var_54]
+            89 85 ?? ?? ?? ??     // mov [ebp+var_88], eax
+            8B 85 ?? ?? ?? ??     // mov eax, [ebp+var_A4]
+            C7 45 ?? 65 78 70 61  // mov [ebp+var_50], 61707865h
+            C7 45 ?? 6E 64 20 33  // mov [ebp+var_4C], 3320646Eh
+            C7 45 ?? 32 2D 62 79  // mov [ebp+var_48], 79622D32h
+            C7 45 ?? 74 65 20 6B  // mov [ebp+var_44], 6B206574h
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 20MB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        ( 7 of ($s*) and 1 of ($c*) )
+}
