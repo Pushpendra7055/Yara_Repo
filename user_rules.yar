@@ -1402,3 +1402,112 @@ rule MAL_Win32_Ransomware_ChaChaSalsa20_F3C88A38 : malware ransomware
         ) and
         ( 7 of ($s*) and 1 of ($c*) )
 }
+import "pe"
+
+rule MAL_Win32_Worm_RemovableDriveLauncher_0C3CB782 : malware worm win32
+{
+    meta:
+        description         = "Detects a 32-bit Windows worm using API hashing and dynamic API resolution, with patterns covering its removable-drive launcher behavior."
+        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        date                = "2026-12-15"
+        hash                = "0c3cb782a4c79a3509c2e7801002f736b5d8ebee465ca4332cb9e904ff347682"
+        md5                 = "f5ef8e4db54e9a4a1c120ef38692986f"
+        classification      = "MALWARE"
+        malware_type        = "Worm (removable-drive launcher)"
+        confidence          = "78%"
+        generalization      = "balanced"
+        file_type           = "PE EXE"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "Client hook allocation failure at file %hs line %d." ascii // suspicious keyword - sub_4F4B80
+        $s2 = "Client hook re-allocation failure at file %hs line %d." ascii // suspicious keyword - sub_4F4F80
+        $s3 = "Client hook re-allocation failure." ascii // suspicious keyword - sub_4F4F80
+        $s4 = "Client hook allocation failure." ascii // suspicious keyword - sub_4F4B80
+        $s5 = ":Sun:Sunday:Mon:Monday:Tue:Tuesday:Wed:Wednesday:Thu:Thursday:Fri:Friday:Sat:Saturday" ascii wide // distinctive author string - sub_4B3370
+        $s6 = "D:\\a\\_work\\1\\s\\binaries\\x86ret\\inc\\optional" ascii // distinctive author string - sub_4E0B00
+        $s7 = "Bad memory block found at 0x%p.\n\nMemory allocated at %hs(%d)." ascii // distinctive author string - sub_4F3230
+        $s8 = "Cycle in block list detected while processing block located at 0x%p." ascii // distinctive author string - sub_4F2CD0
+        $s9 = "Damage before 0x%p which was allocated by aligned routine" ascii // distinctive author string - sub_4F3A90
+        $s10 = "The Block at 0x%p was allocated by aligned routines, use _aligned_realloc()" ascii // distinctive author string - sub_4F4F80
+
+        // API-hashing routine: sub_441D10 @ 0x441D73 (27/35 bytes fixed, 1x in sample)
+        $c1 = {
+            89 48 08        // mov [eax+8], ecx
+            8B 45 ??        // mov eax, [ebp+var_C]
+            89 45 ??        // mov [ebp+var_18], eax
+            8B 45 ??        // mov eax, [ebp+var_18]
+            8B 48 08        // mov ecx, [eax+8]
+            51              // push ecx
+            68 95 DB D4 DC  // push 0DCD4DB95h
+            8B 55 ??        // mov edx, [ebp+var_18]
+            8B 02           // mov eax, [edx]
+            50              // push eax
+            E8 ?? ?? ?? ??  // call sub_441B30
+            83 C4 0C        // add esp, 0Ch
+        }
+
+        // dynamic resolution: sub_4F7770 @ 0x4F78B2 (29/40 bytes fixed, 1x in sample)
+        $c2 = {
+            C1 E2 00           // shl edx, 0
+            8B 85 ?? ?? ?? ??  // mov eax, [ebp+var_2110]
+            C6 04 10 2E        // mov byte ptr [eax+edx], 2Eh
+            B9 01 00 00 00     // mov ecx, 1
+            D1 E1              // shl ecx, 1
+            8B 95 ?? ?? ?? ??  // mov edx, [ebp+var_2110]
+            C6 04 0A 2E        // mov byte ptr [edx+ecx], 2Eh
+            83 7D ?? 00        // cmp [ebp+arg_10], 0
+            74 ??              // jz short loc_4F78EA
+            8D 45 ??           // lea eax, [ebp+arg_10]
+            50                 // push eax
+        }
+
+        // dynamic resolution: sub_4F7DC0 @ 0x4F7F15 (33/44 bytes fixed, 1x in sample)
+        $c3 = {
+            66 89 0C 02        // mov [edx+eax], cx
+            B8 02 00 00 00     // mov eax, 2
+            D1 E0              // shl eax, 1
+            B9 2E 00 00 00     // mov ecx, 2Eh
+            8B 95 ?? ?? ?? ??  // mov edx, [ebp+var_2214]
+            66 89 0C 02        // mov [edx+eax], cx
+            83 7D ?? 00        // cmp [ebp+arg_10], 0
+            74 ??              // jz short loc_4F7F49
+            8D 45 ??           // lea eax, [ebp+arg_10]
+            50                 // push eax
+            E8 ?? ?? ?? ??     // call sub_4031C5
+            83 C4 04           // add esp, 4
+        }
+
+        // dynamic resolution: sub_4D84E0 @ 0x4D863A (35/44 bytes fixed, 1x in sample)
+        $c4 = {
+            49                 // dec ecx
+            8D 85 ?? ?? ?? ??  // lea eax, [ebp+LibFileName]
+            66 39 34 48        // cmp [eax+ecx*2], si
+            8D 04 48           // lea eax, [eax+ecx*2]
+            0F 85 ?? ?? ?? ??  // jnz loc_4D85AD
+            66 83 78 FE 5C     // cmp word ptr [eax-2], 5Ch
+            74 ??              // jz short loc_4D865F
+            B9 5C 00 00 00     // mov ecx, 5Ch
+            66 89 08           // mov [eax], cx
+            8B CA              // mov ecx, edx
+            8B C1              // mov eax, ecx
+            F7 D0              // not eax
+            83 F8 12           // cmp eax, 12h
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 6MB and
+        pe.is_pe and not pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 7 of ($s*) and 1 of ($c*) )
+            or 2 of ($c*)
+        )
+}
