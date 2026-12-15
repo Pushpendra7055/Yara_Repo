@@ -1099,3 +1099,84 @@ rule HackTool_PowerRun_DefenderRemoverCopy
         pe.data_directories[pe.IMAGE_DIRECTORY_ENTRY_SECURITY].virtual_address != 0 and
         uint16(pe.data_directories[pe.IMAGE_DIRECTORY_ENTRY_SECURITY].virtual_address + 4) != 0x0200
 }
+
+import "pe"
+
+rule MAL_Win64_Loader_DLLSideLoading_F76176B3 : malware loader dll_sideloading
+{
+    meta:
+        description         = "Detects a 64-bit DLL side-loading loader, covering dynamic API resolution, system discovery, and process operations."
+        author              = "Pushpendra Bharala"
+        date                = "2026-12-15"
+        hash                = "f76176b3cccc0cffd80d9c2c8721c14432547ed041c0a60b51fba8cbc94bb7f1"
+        md5                 = "65f292a0ff386ec3567fe7c6e2306901"
+        classification      = "MALWARE"
+        malware_type        = "Loader (DLL side-loading)"
+        confidence          = "78%"
+        generalization      = "balanced"
+        file_type           = "PE DLL"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+
+        // dynamic resolution: sub_37BF146A0 @ 0x37BF150C3 (43/44 bytes fixed, 1x in sample)
+        $c1 = {
+            41 0F B6 50 01  // movzx edx, byte ptr [r8+1]
+            48 83 C1 02     // add rcx, 2
+            49 83 C0 02     // add r8, 2
+            49 83 C1 02     // add r9, 2
+            30 E2           // xor dl, ah
+            41 32 40 FE     // xor al, [r8-2]
+            C1 E2 08        // shl edx, 8
+            0F B6 C0        // movzx eax, al
+            09 D0           // or eax, edx
+            66 41 89 41 FE  // mov [r9-2], ax
+            4C 39 D1        // cmp rcx, r10
+            75 ??           // jnz short loc_37BF150C0
+            45 31 ED        // xor r13d, r13d
+        }
+
+        // discovery: StartAddress @ 0x37BF11026 (34/43 bytes fixed, 1x in sample)
+        $c2 = {
+            66 2E 0F 1F 84 00 ?? ?? ?? ??  // nop word ptr [rax+rax+00000000h]
+            31 D2                          // xor edx, edx
+            48 8D 0D ?? ?? ?? ??           // lea rcx, EnumFunc
+            FF D7                          // call rdi
+            B9 64 00 00 00                 // mov ecx, 64h
+            FF D6                          // call rsi
+            83 EB 01                       // sub ebx, 1
+            75 ??                          // jnz short loc_37BF11030
+            48 83 C4 20                    // add rsp, 20h
+            31 C0                          // xor eax, eax
+            5B                             // pop rbx
+            5E                             // pop rsi
+            5F                             // pop rdi
+            C3                             // retn
+        }
+
+        // process: sub_37BF11330 @ 0x37BF11400 (38/44 bytes fixed, 1x in sample)
+        $c3 = {
+            45 0F B7 14 03           // movzx r10d, word ptr [r11+rax]
+            66 44 89 14 01           // mov [rcx+rax], r10w
+            48 83 C0 02              // add rax, 2
+            66 45 85 D2              // test r10w, r10w
+            75 ??                    // jnz short loc_37BF11400
+            66 0F EF C9              // pxor xmm1, xmm1
+            4C 8D 4C 24 ??           // lea r9, [rsp+0EF8h+StartupInfo]
+            48 8D 84 24 ?? ?? ?? ??  // lea rax, [rsp+0EF8h+StartupInfo.hStdError]
+            4C 89 C9                 // mov rcx, r9
+            66 0F 6F C1              // movdqa xmm0, xmm1
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 62KB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        2 of ($c*)
+}
