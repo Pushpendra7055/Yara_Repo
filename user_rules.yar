@@ -1256,3 +1256,94 @@ rule MAL_Win64_RAT_AsyncRAT_DcRAT_BDBA99EA : malware rat ransomware
             or 2 of ($c*)
         )
 }
+
+import "pe"
+
+rule MAL_Win64_Loader_InMemoryInjection_25BFC364 : malware loader injector
+{
+    meta:
+        description         = "Detects a Windows loader whose code patterns perform code injection and in-memory loading, including desktop visibility manipulation."
+        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        date                = "2026-12-15"
+        hash                = "25bfc3640f04be385457828ce800c750e85b89a8457887a43e21c83ade7da391"
+        md5                 = "829c1186e559b628c30b29ecb6f9ae0a"
+        classification      = "MALWARE"
+        malware_type        = "Loader / injector (AI-raised)"
+        confidence          = "92%"
+        generalization      = "balanced"
+        file_type           = "PE DLL"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System" ascii // distinctive author string - TaskManager_Enable_Disable
+        $s2 = "Shell_TrayWnd" ascii // distinctive author string - sub_180002880
+        $s3 = "SAS Window class" ascii // distinctive author string - sub_180001AF0
+        $s4 = "Program Manager" ascii // distinctive author string - Desktop_Show_Hide
+        $s5 = "Kernel32" ascii // distinctive author string - sub_1800012C0
+        $s6 = "Button" ascii // distinctive author string - sub_180002C80
+        $s7 = "user32" ascii // distinctive author string - sub_180001AF0
+
+        // code injection / in-memory loading: sub_1800022C0 @ 0x180002369 (41/43 bytes fixed, 1x in sample)
+        $c1 = {
+            48 2B D3                 // sub rdx, rbx
+            48 03 D0                 // add rdx, rax
+            90                       // nop
+            0F B6 03                 // movzx eax, byte ptr [rbx]
+            88 04 1A                 // mov [rdx+rbx], al
+            48 8D 5B 01              // lea rbx, [rbx+1]
+            84 C0                    // test al, al
+            75 ??                    // jnz short loc_180002370
+            33 D2                    // xor edx, edx
+            C7 44 24 ?? 04 00 00 00  // mov [rsp+168h+flProtect], 4
+            41 B9 00 10 00 00        // mov r9d, 1000h
+            41 B8 04 01 00 00        // mov r8d, 104h
+        }
+
+        // code injection / in-memory loading: sub_1800012C0 @ 0x180001337 (32/39 bytes fixed, 1x in sample)
+        $c2 = {
+            45 33 C0           // xor r8d, r8d
+            33 D2              // xor edx, edx
+            4C 8B C8           // mov r9, rax
+            48 8B CF           // mov rcx, rdi
+            33 C0              // xor eax, eax
+            48 89 44 24 ??     // mov [rsp+48h+lpThreadId], rax
+            89 44 24 ??        // mov [rsp+48h+dwCreationFlags], eax
+            48 89 5C 24 ??     // mov [rsp+48h+lpParameter], rbx
+            FF 15 ?? ?? ?? ??  // call cs:__imp_CreateRemoteThread
+            48 8B D8           // mov rbx, rax
+            48 85 C0           // test rax, rax
+        }
+
+        // code injection / in-memory loading: Desktop_Show_Hide @ 0x18000276B (31/41 bytes fixed, 1x in sample)
+        $c3 = {
+            85 C0              // test eax, eax
+            75 ??              // jnz short loc_18000277A
+            0F B6 43 01        // movzx eax, byte ptr [rbx+1]
+            48 FF C3           // inc rbx
+            84 C0              // test al, al
+            75 ??              // jnz short loc_180002762
+            48 8B CB           // mov rcx, rbx
+            FF 15 ?? ?? ?? ??  // call cs:__imp_atoi
+            83 7C 24 ?? 02     // cmp [rsp+0F8h+VersionInformation.dwPlatformId], 2
+            75 ??              // jnz short loc_180002796
+            83 7C 24 ?? 04     // cmp [rsp+0F8h+VersionInformation.dwMajorVersion], 4
+            75 ??              // jnz short loc_1800027E7
+            83 F8 03           // cmp eax, 3
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 54KB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 5 of ($s*) and 1 of ($c*) )
+            or 2 of ($c*)
+        )
+}
