@@ -1180,3 +1180,79 @@ rule MAL_Win64_Loader_DLLSideLoading_F76176B3 : malware loader dll_sideloading
         ) and
         2 of ($c*)
 }
+
+import "pe"
+
+rule MAL_Win64_RAT_AsyncRAT_DcRAT_BDBA99EA : malware rat ransomware
+{
+    meta:
+        description         = "Detects likely AsyncRAT or DcRAT using patterns for an XOR decryption loop and a ChaCha/Salsa20 constant."
+        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        date                = "2026-12-15"
+        hash                = "bdba99eaedb60e194858bade1ce184c88ac31aab52efd1198ead6e44b1724824"
+        md5                 = "0c1a2ccd89f362f95edc0e1cb60ea56a"
+        classification      = "MALWARE"
+        malware_type        = "Ransomware \x14 likely AsyncRAT / DcRAT"
+        confidence          = "97%"
+        family_hint         = "AsyncRAT / DcRAT (asyncclient, masterkey)"
+        generalization      = "balanced"
+        file_type           = "PE DLL"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=" ascii // distinctive author string - sub_180134A00
+        $s2 = "ConvertInterfaceIndexToLuidConvertInterfaceLuidToNameW\\" ascii // distinctive author string - sub_1800B1970
+        $s3 = "ConvertInterfaceNameToLuidWConvertInterfaceLuidToIndex" ascii // distinctive author string - sub_1800D3940
+        $s4 = "expected return type of startFn to be 'u8', 'noreturn', '!noreturn', 'void', or '!void'" ascii // distinctive author string - sub_18012A450
+        $s5 = "Ran out of memory loading debug info, trace may be incomplete" ascii // distinctive author string - sub_1800123E0
+        $s6 = "cmd.exe /d /e:ON /v:OFF /c \"" ascii // executable or script name - sub_1800F3A90
+        $s7 = "in  ():Failed to read debug info from filesystem, trace may be incomplete" ascii // distinctive author string - sub_18000FB00
+        $s8 = "(additional stack frames may have been skipped...)" ascii // distinctive author string - sub_180003570
+        $s9 = "additional stack frames skipped due to buffer size limitations...)\n@" ascii // distinctive author string - sub_1800049D0
+        $s10 = "index out of bounds: index , len integer overflow" ascii // distinctive author string - sub_1800A61B0
+
+        // XOR decryption loop: sub_1800C57E0 @ 0x1800C60FB (27/40 bytes fixed, 1x in sample)
+        $c1 = {
+            48 29 C8              // sub rax, rcx
+            0F 85 ?? ?? ?? ??     // jnz loc_1800C697B
+            EB ??                 // jmp short $+2
+            48 8B 85 ?? ?? ?? ??  // mov rax, [rbp+100430h+var_1001F8]
+            48 81 C4 B0 04 10 00  // add rsp, 1004B0h
+            5D                    // pop rbp
+            C3                    // retn
+            8B 85 ?? ?? ?? ??     // mov eax, [rbp+100430h+var_10029C]
+            D1 E8                 // shr eax, 1
+            3D FF 7F 00 00        // cmp eax, 7FFFh
+        }
+
+        // ChaCha/Salsa20 'expa' constant: sub_1800D97F0 @ 0x1800D9855 (32/44 bytes fixed, 1x in sample)
+        $c2 = {
+            48 8D 05 ?? ?? ?? ??  // lea rax, aExpand32ByteK
+            48 89 45 ??           // mov [rbp+90h+var_D0], rax
+            B0 01                 // mov al, 1
+            24 01                 // and al, 1
+            88 45 ??              // mov [rbp+90h+var_C5], al
+            C7 45 ?? 65 78 70 61  // mov [rbp+90h+var_C4], 61707865h
+            48 8D 05 ?? ?? ?? ??  // lea rax, aExpand32ByteK
+            48 83 C0 04           // add rax, 4
+            48 89 45 ??           // mov [rbp+90h+var_C0], rax
+            B0 01                 // mov al, 1
+            24 01                 // and al, 1
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 24MB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 7 of ($s*) and 1 of ($c*) )
+            or 2 of ($c*)
+        )
+}
