@@ -1511,3 +1511,56 @@ rule MAL_Win32_Worm_RemovableDriveLauncher_0C3CB782 : malware worm win32
             or 2 of ($c*)
         )
 }
+import "pe"
+
+rule MAL_Win64_Sideload_Loader_FakeGsdll64
+{
+    meta:
+        description = "Obfuscated x64 sideloading shellcode loader posing as Ghostscript gsdll64.dll: host-locked, hijacks stack return addresses, decrypts payload staged in registry (Software\\<x>\\<y>\\FS), %ProgramData%\\B1D3310B or a numeric file next to the DLL"
+        author      = "PandaLabs"
+        date        = "2026-12-16"
+        hash_sha256 = "AE79487397B2EF5494845FFC7565BA6E7A2808A90870A4476DF502DC2B607EE7"
+        hash_md5    = "E76BFF3C2C9523693BD6710AB7F3097B"
+
+    strings:
+        // payload decryption keystream  k = k*0xA9EC919D + 0x6352327F ; key = seed ^ 0x18524F27
+        $k_mul   = { 9D 91 EC A9 }
+        $k_add   = { 7F 32 52 63 }
+        $k_xor   = { 27 4F 52 18 }
+        // payload trailer marker
+        $trailer = { 73 A9 56 7F }
+        // registry value-name generator  %08X(off*0x3DCF1E2D + 0x2BD62789)
+        $v_mul   = { 2D 1E CF 3D }
+        $v_add   = { 89 27 D6 2B }
+        // numeric payload file name  (seed*0xCC0BF18F + 0xBA12FAEB) % 99999999
+        $f_mul   = { 8F F1 0B CC }
+        $f_add   = { EB FA 12 BA }
+        // %ALLUSERSPROFILE%\B1D3310B
+        $pd      = { 0B 31 D3 B1 }
+        // string-decryption LCG
+        $s_mul   = { 1D 18 0A 35 }
+        $s_add   = { 4F DE 3E 2E }
+        // API-hash seed and hashes (LdrGetDllHandle, VirtualQuery)
+        $h_seed  = { E3 77 B0 B5 }
+        $h_ldr   = { C9 3F F7 EC }
+        $h_vq    = { D8 72 22 56 }
+        // host fingerprint 0x20F88348 at host+0x1A4C, split into XOR pairs
+        $hf_a    = { 15 B3 E6 78 }
+        $hf_b    = { 5D 30 1E 58 }
+        $ho_a    = { DD 1B FB B1 }
+        $ho_b    = { 91 01 FB B1 }
+        // fake gsdll64 (real one exports gsapi_*)
+        $pdb     = "gsdll64.pdb" ascii nocase
+
+    condition:
+        uint16(0) == 0x5A4D
+        and pe.machine == pe.MACHINE_AMD64
+        and pe.characteristics & pe.DLL
+        and filesize < 2MB
+        and pe.number_of_exports == 0
+        and (
+            ( $k_mul and $k_add and $k_xor )
+            or 10 of ($k_*, $trailer, $v_*, $f_*, $pd, $s_*, $h_*, $hf_*, $ho_*)
+            or ( $pdb and 6 of ($k_*, $trailer, $v_*, $f_*, $pd, $s_*, $h_*, $hf_*, $ho_*) )
+        )
+}
