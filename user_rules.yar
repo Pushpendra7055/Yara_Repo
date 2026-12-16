@@ -1564,3 +1564,109 @@ rule MAL_Win64_Sideload_Loader_FakeGsdll64
             or ( $pdb and 6 of ($k_*, $trailer, $v_*, $f_*, $pd, $s_*, $h_*, $hf_*, $ho_*) )
         )
 }
+import "pe"
+
+rule MAL_Win64_IIS_module_SEO_cloaking_AI_raised_83A169F0 : malware iis_module_seo_cloaking
+{
+    meta:
+        description         = "Detects c/c++ IIS module / SEO cloaking (AI-raised) sample 872A951744277C2EB94EC8E157B1D560.fil via author strings and patterns from sub_1800209E0, sub_180043E50, sub_1800552D0, sub_180049DFC"
+        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        date                = "2026-12-16"
+        hash                = "83a169f05934afb40a78bf05512e6cd12b790f9dfa9ec7c7a1725bb61fd0c8ae"
+        md5                 = "872a951744277c2eb94ec8e157b1d560"
+        classification      = "MALWARE"
+        malware_type        = "IIS module / SEO cloaking (AI-raised)"
+        confidence          = "80%"
+        generalization      = "balanced"
+        file_type           = "PE DLL"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">" ascii // URL - sub_180037800
+        $s2 = "User-Agent, Accept-Language, Referer" ascii // suspicious keyword - sub_180037220
+        $s3 = "CHttpModule::OnPostPreExecuteRequestHandler" ascii // distinctive author string - sub_18000EAD0
+        $s4 = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" ascii // distinctive author string - sub_180037800
+        $s5 = "CHttpModule::OnCustomRequestNotification" ascii // distinctive author string - sub_18000E750
+        $s6 = "CHttpModule::OnPostExecuteRequestHandler" ascii // distinctive author string - sub_18000EA10
+        $s7 = "https://" ascii // URL - sub_180034BD0
+        $s8 = "CHttpModule::OnPreExecuteRequestHandler" ascii // distinctive author string - sub_18000EBD0
+        $s9 = "CHttpModule::OnPostAcquireRequestState" ascii // distinctive author string - sub_18000E8D0
+        $s10 = "CHttpModule::OnPostAuthenticateRequest" ascii // distinctive author string - sub_18000E910
+
+        // MurmurHash2 constant: sub_1800209E0 @ 0x180020CCB (30/39 bytes fixed, 1x in sample)
+        $c1 = {
+            48 83 7A 18 0F        // cmp qword ptr [rdx+18h], 0Fh
+            76 ??                 // jbe short loc_180020CD5
+            48 8B 12              // mov rdx, [rdx]
+            49 8B CC              // mov rcx, r12
+            E8 ?? ?? ?? ??        // call sub_1800113C0
+            48 8B DE              // mov rbx, rsi
+            48 81 F3 95 E9 D1 5B  // xor rbx, 5BD1E995h
+            E8 ?? ?? ?? ??        // call sub_180021190
+            48 8B D0              // mov rdx, rax
+            4C 8B C3              // mov r8, rbx
+        }
+
+        // dynamic resolution: sub_180043E50 @ 0x180043E7D (19/31 bytes fixed, 1x in sample)
+        $c2 = {
+            48 8B CB              // mov rcx, rbx
+            48 89 05 ?? ?? ?? ??  // mov cs:qword_1800D0000, rax
+            FF 15 ?? ?? ?? ??     // call cs:GetProcAddress
+            48 89 05 ?? ?? ?? ??  // mov cs:qword_1800D0008, rax
+            33 C0                 // xor eax, eax
+            48 83 C4 20           // add rsp, 20h
+            5B                    // pop rbx
+            C3                    // retn
+        }
+
+        // dynamic resolution: sub_1800552D0 @ 0x180055437 (40/43 bytes fixed, 1x in sample)
+        $c3 = {
+            48 8B 5C 24 ??           // mov rbx, [rsp+48h+arg_0]
+            48 8B 74 24 ??           // mov rsi, [rsp+48h+arg_18]
+            48 83 C4 20              // add rsp, 20h
+            41 5F                    // pop r15
+            41 5E                    // pop r14
+            41 5D                    // pop r13
+            41 5C                    // pop r12
+            5F                       // pop rdi
+            C3                       // retn
+            48 8B C3                 // mov rax, rbx
+            49 87 84 FD E0 0C 0D 00  // xchg rax, rva qword_1800D0CE0[r13+rdi*8]
+            48 85 C0                 // test rax, rax
+            74 ??                    // jz short loc_180055468
+            48 8B CB                 // mov rcx, rbx
+        }
+
+        // dynamic resolution: sub_180049DFC @ 0x180049E0E (40/44 bytes fixed, 1x in sample)
+        $c4 = {
+            41 55                    // push r13
+            41 56                    // push r14
+            41 57                    // push r15
+            48 83 EC 20              // sub rsp, 20h
+            8B F9                    // mov edi, ecx
+            4C 8D 3D ?? ?? ?? ??     // lea r15, cs:180000000h
+            49 83 CE FF              // or r14, 0FFFFFFFFFFFFFFFFh
+            4D 8B E1                 // mov r12, r9
+            49 8B E8                 // mov rbp, r8
+            4C 8B EA                 // mov r13, rdx
+            49 8B 84 FF 98 08 0D 00  // mov rax, rva qword_1800D0898[r15+rdi*8]
+            90                       // nop
+            49 3B C6                 // cmp rax, r14
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 2MB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 7 of ($s*) and 1 of ($c*) )
+            or 2 of ($c*)
+        )
+}
