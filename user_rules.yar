@@ -1854,3 +1854,177 @@ rule MAL_Win64_VersionProxy_Sideload_Loader
             or ( 4 of ($exp*) and $s_sys and 1 of ($c_*) )
         )
 }
+
+import "pe"
+
+rule MAL_Trojanized_Mso20SkypeWin32_ModuleStomp_Loader_5E999183
+{
+    meta:
+        description = "Trojanized Mso20SkypeWin32.dll (Office 2016 component): entry-point JMP hijack, shift-add API hashing, time-burn loop, reads resourceio69.xml and module-stomps payload"
+        author      = "static analysis (Ghidra MCP)"
+        date        = "2026-12-17"
+        hash_md5    = "5E999183FECCA61C164969EF833043F0"
+        hash_sha256 = "EE2729713EB239DADE19D759AB5419B5B697C23DDD79985737215BD9C2697FE5"
+        verdict     = "MALWARE - side-loading loader"
+        mitre       = "T1574.002, T1027.007, T1497.003, T1055"
+
+    strings:
+        // entry RVA 0x540e0: JMP 0x180007ff0 (sample-specific patch)
+        $entry_jmp  = { E9 0B 3F FB FF }
+
+        // loader file names
+        $f_payload  = "resourceio69.xml" wide
+        $f_next     = "stack_sync.yaml" ascii
+
+        // original Office PDB retained
+        $pdb        = "mso20skypewin32.pdb" ascii nocase
+
+        // loader config: hash seed + API hashes (h = 2*h + c)
+        $seed       = { 1E 45 98 31 }          // 0x3198451e
+        $h_valloc   = { A1 F6 57 84 }          // VirtualAlloc
+        $h_search   = { BF D0 2B C2 }          // SearchPathW
+        $h_cfile    = { 99 A9 2B C2 }          // CreateFileW
+
+        // time-burn anti-sandbox loop constants (FUN_180007db0)
+        $tb1        = { BF 60 FB 54 }          // 0x54fb60bf
+        $tb2        = { E6 DA 16 00 }          // 0x16dae6
+        $tb3        = { F3 C5 48 24 }          // 0x2448c5f3
+        $tb4        = { 08 0B 79 44 }          // 0x44790b08
+
+    condition:
+        uint16(0) == 0x5A4D
+        and pe.is_pe
+        and (pe.characteristics & pe.DLL)
+        and filesize < 2MB
+        and (
+              ( $entry_jmp at pe.entry_point and $pdb and pe.number_of_signatures == 0 )
+           or ( any of ($f_*) and $seed and 2 of ($h_*) )
+           or ( 3 of ($tb*) and $seed )
+        )
+}
+
+import "pe"
+
+rule MAL_Trojanized_TenioDL_core_ShellcodeLoader_7D7402FF
+{
+    meta:
+        description = "Trojanized Tencent TenioDL_core.dll (signature HashMismatch): TenioDL_Initialize replaced by PEB-walk/seeded-FNV1a loader; stages to %APPDATA%\\unserviced, CMSTPLUA UAC bypass, decrypts medaillon.fh (ChaCha12 variant) and runs it via EnumSystemLocalesA"
+        author      = "static analysis (Ghidra MCP)"
+        date        = "2026-12-17"
+        hash_md5    = "7D7402FFF2A2BD7D625D427BD381EBF6"
+        hash_sha256 = "1A4C97C4F6933FB01294F2A3DC702B7EEB8C6EC74A8855433A71BBB8EE422226"
+        verdict     = "MALWARE - side-loading shellcode loader"
+        mitre       = "T1574.002, T1548.002, T1027.007, T1074.001, T1106"
+
+    strings:
+        $exp_init  = "?TenioDL_Initialize@@YAHXZ" ascii
+        $pdb       = "TenioDL_core.pdb" ascii nocase
+
+        // FNV-1a prime used by the per-call-seeded hash
+        $fnv       = { 93 01 00 01 }
+
+        // seed / target constants (each resolved offline)
+        $s_gmfn    = { F0 4F AC C2 }   // seed  -> GetModuleFileNameA
+        $t_gmfn    = { 88 AF FE C7 }   // target GetModuleFileNameA
+        $t_vprot   = { EA 28 2A B2 }   // VirtualProtect
+        $t_esl     = { 89 CC D5 DC }   // EnumSystemLocalesA
+        $t_vfree   = { 39 D6 22 E7 }   // VirtualFree
+        $t_copy    = { C1 AB B6 EA }   // CopyFileA
+        $t_cproc   = { 8B 61 EA 5F }   // CreateProcessA
+
+        // ICMLuaUtil IID {6EDD6D74-C007-4E75-...} pushed as immediates
+        $iid1      = { 74 6D DD 6E }
+        $iid2      = { 07 C0 75 4E }
+
+    condition:
+        uint16(0) == 0x5A4D
+        and pe.is_pe
+        and pe.machine == pe.MACHINE_AMD64
+        and (pe.characteristics & pe.DLL)
+        and filesize < 2MB
+        and ( $exp_init or $pdb )
+        and $fnv
+        and 4 of ($s_*, $t_*)
+        and all of ($iid*)
+}
+
+import "pe"
+
+rule MAL_SideLoad_CopilotEdgeEnCrashRep_Build_DDAA1456_917019B6
+{
+    meta:
+        description = "Multi-host side-load DLL (EnCrashRep*/MicrosoftEdgeUpdate/Copilot exports), RC4 hex string table, UAC bypass + AV checks; build ID DDAA1456C531E2E2658"
+        author      = "static analysis (Ghidra MCP)"
+        date        = "2026-12-17"
+        hash_md5    = "917019B6AC7E186360490C4C347B322D"
+        hash_sha256 = "01C9A777E90387FCE72ED559CFD84AF297FEB2C103C3E31363C9FC699427387C"
+        verdict     = "MALWARE - side-loading loader/dropper"
+        mitre       = "T1574.002, T1548.002, T1218.011, T1105, T1518.001"
+
+    strings:
+        // sample-specific builder artefacts
+        $build_id   = "DDAA1456C531E2E2658" wide
+        $cfg_blob   = "921C8EB216932A03BD86A0B0113218E4" wide
+
+        // family-constant artefacts
+        $rc4_key    = "AB2E4C78F3CA9A79BE1BB448B76E80DEBB382858" wide
+        $tpl_drop   = "%sCopilotUndockedHost_X64_159.0.%s.%s.exe" wide
+        $tpl_curl   = "\"%s\\curl.exe\" %s \"%s\" \"%s\"" wide
+        $tpl_rundll = ",_MicrosoftEdgeUpdateCore@16 \"%s\"" wide
+        // RC4(hex) of "Elevation:Administrator!new:{3E5FC7F9-...}" (prefix)
+        $ct_elev    = "DFDDE020D64F388348949E9947B55943F075EB52" wide
+        // RC4(hex) of "SOFTWARE\CLASSES\MS-SETTINGS\SHELL\OPEN\COMMAND" (prefix)
+        $ct_msset   = "C9FEC302E07A03A97AED93BC798F7279DF4CCA1E" wide
+        // added section name ".添加..." (truncated UTF-8)
+        $sec_name   = { 2E E6 B7 BB E5 8A A0 E5 }
+
+    condition:
+        uint16(0) == 0x5A4D
+        and pe.is_pe
+        and pe.machine == pe.MACHINE_I386
+        and (pe.characteristics & pe.DLL)
+        and filesize < 6MB
+        and pe.exports("_MicrosoftEdgeUpdateCore@16")
+        and $build_id
+        and ( $cfg_blob or $rc4_key )
+        and 3 of ($tpl_*, $ct_*, $sec_name)
+}
+
+import "pe"
+
+rule MAL_SideLoad_CopilotEdgeEnCrashRep_Build_7C366C5B_FC928368
+{
+    meta:
+        description = "Multi-host side-load DLL (EnCrashRep*/MicrosoftEdgeUpdate/Copilot exports), RC4 hex string table, UAC bypass + AV checks; build ID 7C366C5B6A2C43888C8"
+        author      = "static analysis (Ghidra MCP)"
+        date        = "2026-12-17"
+        hash_md5    = "FC928368FB30FB87C6DF4C63C7E38397"
+        hash_sha256 = "33C6F41089F59B7F87E11140E9AE57D38F28FDED48707EB55CD2E176CB5AD406"
+        verdict     = "MALWARE - side-loading loader/dropper"
+        mitre       = "T1574.002, T1548.002, T1218.011, T1105, T1518.001"
+
+    strings:
+        // sample-specific builder artefacts
+        $build_id   = "7C366C5B6A2C43888C8" wide
+        $cfg_blob   = "89BDADB701EAE442174ED4DB27B64A89" wide
+
+        // family-constant artefacts
+        $rc4_key    = "AB2E4C78F3CA9A79BE1BB448B76E80DEBB382858" wide
+        $tpl_drop   = "%sCopilotUndockedHost_X64_159.0.%s.%s.exe" wide
+        $tpl_curl   = "\"%s\\curl.exe\" %s \"%s\" \"%s\"" wide
+        $tpl_rundll = ",_MicrosoftEdgeUpdateCore@16 \"%s\"" wide
+        $ct_elev    = "DFDDE020D64F388348949E9947B55943F075EB52" wide
+        $ct_msset   = "C9FEC302E07A03A97AED93BC798F7279DF4CCA1E" wide
+        $sec_name   = { 2E E6 B7 BB E5 8A A0 E5 }
+
+    condition:
+        uint16(0) == 0x5A4D
+        and pe.is_pe
+        and pe.machine == pe.MACHINE_I386
+        and (pe.characteristics & pe.DLL)
+        and filesize < 6MB
+        and pe.exports("_MicrosoftEdgeUpdateCore@16")
+        and $build_id
+        and ( $cfg_blob or $rc4_key )
+        and 3 of ($tpl_*, $ct_*, $sec_name)
+}
