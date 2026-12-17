@@ -1670,3 +1670,187 @@ rule MAL_Win64_IIS_module_SEO_cloaking_AI_raised_83A169F0 : malware iis_module_s
             or 2 of ($c*)
         )
 }
+import "pe"
+
+rule MAL_Win32_Evasive_loader_backdoor_API_hashing_anti_9BB6BD83 : malware evasive_loader_backdoor
+{
+    meta:
+        description         = "Detects c/c++ Evasive loader / backdoor (API hashing, anti-analysis) \x14 likely Winos4.0 / ValleyRAT (Silver Fox) sample 08BF8C332857E179E5FB8AE101B11ED8.fil via author strings and patterns from sub_1009E11E, sub_1007BA5F, sub_100138E0, sub_1"
+        author              = "Pushpendra Bharala"
+        date                = "2026-12-17"
+        hash                = "9bb6bd8302656a1980aac0c431412af548f139232e53243275b83fb5fd0d7ed2"
+        md5                 = "08bf8c332857e179e5fb8ae101b11ed8"
+        classification      = "MALWARE"
+        malware_type        = "Evasive loader / backdoor (API hashing, anti-analysis) \x14 likely Winos4.0 / ValleyRAT (Silver Fox)"
+        confidence          = "97%"
+        family_hint         = "Winos4.0 / ValleyRAT (Silver Fox) (facai2024, ipdates_i4, carqsessiont, cmanager)"
+        generalization      = "balanced"
+        file_type           = "PE DLL"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "IsolationAware function called after IsolationAwareCleanup" ascii // distinctive author string - sub_10014953
+        $s2 = "map/set<T> too long" ascii // distinctive author string - sub_100093A0
+        $s3 = "vector<T> too long" ascii // distinctive author string - sub_100082D0
+        $s4 = "SHGetKnownFolderPath" ascii // distinctive author string - sub_10020C52
+        $s5 = "DWriteCreateFactory" ascii // distinctive author string - sub_1002065E
+        $s6 = "invalid string position" ascii // distinctive author string - sub_100086F0
+        $s7 = "Invalid hex string length" ascii // distinctive author string - sub_100141D0
+        $s8 = "Unknown exception" ascii // distinctive author string - sub_100147E0
+        $s9 = "string too long" ascii // distinctive author string - sub_100085F0
+        $s10 = "bad allocation" ascii // distinctive author string - sub_10028E65
+
+        // XOR decryption loop (key 0xB8): sub_1009E11E @ 0x100884DB (32/36 bytes fixed, 1x in sample)
+        $c1 = {
+            58                    // pop eax
+            F7 D9                 // neg ecx
+            0F C9                 // bswap ecx
+            81 F1 B8 4C 89 2B     // xor ecx, 2B894CB8h
+            0F C1 D0              // xadd eax, edx
+            33 D9                 // xor ebx, ecx
+            50                    // push eax
+            FE C2                 // inc dl
+            F7 D0                 // not eax
+            03 E9                 // add ebp, ecx
+            66 0B D2              // or dx, dx
+            8B 94 17 ?? ?? ?? ??  // mov edx, [edi+edx-23A00001h]
+            0F 90 C0              // seto al
+        }
+
+        // XOR decryption loop (key 0xA): sub_1007BA5F @ 0x1019906C (23/39 bytes fixed, 1x in sample)
+        $c2 = {
+            81 DA 93 52 3C 70        // sbb edx, 703C5293h
+            80 84 04 ?? ?? ?? ?? A1  // add byte ptr [esp+eax+4+var_2C1D05+3], 0A1h
+            30 A4 04 ?? ?? ?? ??     // xor byte ptr [esp+eax+4+var_2C1D05+1], ah
+            66 89 8C 05 ?? ?? ?? ??  // mov [ebp+eax-2C1D01h], cx
+            59                       // pop ecx
+            0F 89 ?? ?? ?? ??        // jns loc_10109046
+            0F B6 D1                 // movzx edx, cl
+        }
+
+        // dynamic resolution: sub_100138E0 @ 0x100138FE (36/44 bytes fixed, 1x in sample)
+        $c3 = {
+            57                    // push edi
+            68 00 08 00 00        // push 800h
+            6A 00                 // push 0
+            50                    // push eax
+            89 95 ?? ?? ?? ??     // mov [ebp+lpBuffer], edx
+            8B F9                 // mov edi, ecx
+            C7 45 ?? 56 69 72 74  // mov dword ptr [ebp+ProcName], 74726956h
+            C7 45 ?? 75 61 6C 41  // mov [ebp+var_10], 416C6175h
+            C7 45 ?? 6C 6C 6F 63  // mov [ebp+var_C], 636F6C6Ch
+            66 C7 45 ?? 45 78     // mov [ebp+var_8], 7845h
+        }
+
+        // dynamic resolution: sub_10019E1B @ 0x10019ED1 (24/39 bytes fixed, 1x in sample)
+        $c4 = {
+            83 C4 0C           // add esp, 0Ch
+            85 C0              // test eax, eax
+            75 ??              // jnz short loc_10019EE6
+            8D 85 ?? ?? ?? ??  // lea eax, [ebp+Buffer]
+            50                 // push eax
+            E8 ?? ?? ?? ??     // call sub_1001E221
+            EB ??              // jmp short loc_10019EE8
+            33 C0              // xor eax, eax
+            8B 4D ??           // mov ecx, [ebp+var_4]
+            5F                 // pop edi
+            33 CD              // xor ecx, ebp
+            5E                 // pop esi
+            E8 ?? ?? ?? ??     // call @__security_check_cookie@4
+            8B E5              // mov esp, ebp
+            5D                 // pop ebp
+            C3                 // retn
+        }
+
+        // dynamic resolution: sub_10013770 @ 0x100137B6 (31/44 bytes fixed, 1x in sample)
+        $c5 = {
+            66 89 85 ?? ?? ?? ??  // mov [ebp+var_828], ax
+            88 45 ??              // mov [ebp+var_6], al
+            8D 85 ?? ?? ?? ??     // lea eax, [ebp+String1]
+            50                    // push eax
+            C7 45 ?? 43 72 65 61  // mov dword ptr [ebp+ProcName], 61657243h
+            C7 45 ?? 74 65 50 72  // mov [ebp+var_10], 72506574h
+            C7 45 ?? 6F 63 65 73  // mov [ebp+var_C], 7365636Fh
+            66 C7 45 ?? 73 41     // mov [ebp+var_8], 4173h
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 4MB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 7 of ($s*) and 1 of ($c*) )
+            or 2 of ($c*)
+        )
+}
+import "pe"
+
+rule MAL_Win64_VersionProxy_Sideload_Loader
+{
+    meta:
+        description = "x64 MinGW sideloading DLL that proxies version.dll exports (GetFileVersionInfo*/VerQueryValue*) plus odd exports CurrentIP / ConstructPartialMsgVW / WdsSetupLogMessageW. Uses WinHTTP download, PPID spoofing (ProcThreadAttributeList), SYSTEM session checks. Internal names masquerade as propsys/devrtl/ntmarta/drvstore/xmllite/profapi.dll"
+        author = "pandalabs"
+        date = "2026-12-17"
+        imphash = "dd2b8d7f4260079b8cac4a3780a4f7c6"
+        sample_count = "13"
+        hash1 = "16AB70962F40C1E909499B55867C4E37"
+        hash2 = "19542F8BA139E048C923BA779C4308B7"
+        hash3 = "1A862363518DA24AF127B04D1926E833"
+        hash4 = "4473415E1C47DA52B1875134C1097215"
+        hash5 = "4DB7A8B9374A3D2E1EA2808246F9C678"
+        hash6 = "5912B592799592DD86749EDF303767CD"
+        hash7 = "5C65CE395706BBE034E6A3BB01899417"
+        hash8 = "707A049D57DC4A05841F028C48A5A8E3"
+        hash9 = "7A8C6D27253405C86FFE55F380B800B6"
+        hash10 = "9CAB44878FF413BE0C80838021B3F991"
+        hash11 = "C1220DF39CDC1E6414425927B7CFAEB0"
+        hash12 = "C2D3692498E6649B5B0C831CF2F513D3"
+        hash13 = "D4F25D942A257567F6D85DADD532ABA2"
+
+    strings:
+        // exports unusual for a version.dll proxy
+        $exp1 = "CurrentIP" ascii fullword
+        $exp2 = "ConstructPartialMsgVW" ascii fullword
+        $exp3 = "WdsSetupLogMessageW" ascii fullword
+        $exp4 = "GetFileVersionInfoSizeExW" ascii fullword
+        $exp5 = "WinVerifyTrust" ascii fullword
+
+        $s_sys   = "S-1-5-18" ascii
+        $s_mingw = "Mingw-w64 runtime failure:" ascii
+
+        // 32-byte XOR compare loop (key/hash check):
+        // mov dl,[rsi+rax]; xor dl,[rdi+rax]; inc rax; or r8d,edx; cmp rax,20h; jne
+        $c_xorcmp = { 31 C0 8A 14 06 32 14 07 48 FF C0 41 09 D0 48 83 F8 20 75 EE BA 20 00 00 00 }
+
+        // WinHttpSetTimeouts-style option block: 10000 / 12000 / 15000 / 20000 ms
+        $c_timeouts = { C7 84 24 ?? ?? 00 00 10 27 00 00 C7 84 24 ?? ?? 00 00 E0 2E 00 00 C7 84 24 ?? ?? 00 00 98 3A 00 00 C7 84 24 ?? ?? 00 00 20 4E 00 00 }
+
+        // path parser: checks char at +0x0E for '\' or '/', length cap 0x103
+        $c_path = { 8A 46 0E 3C 5C 0F 94 C2 3C 2F 0F 94 C1 08 CA 75 ?? 84 C0 75 ?? 48 89 F0 48 29 E8 48 8D 48 0E 48 81 F9 03 01 00 00 }
+
+        // string scan with two compares (lengths 0x0D and 0x08)
+        $c_scan = { 80 3B 00 74 ?? 41 B8 0D 00 00 00 48 89 FA 48 89 D9 FF D5 85 C0 75 ?? B8 01 00 00 00 EB ?? 41 B8 08 00 00 00 48 89 F2 48 89 D9 FF D5 }
+
+    condition:
+        uint16(0) == 0x5A4D
+        and pe.is_pe and pe.machine == pe.MACHINE_AMD64
+        and pe.characteristics & pe.DLL
+        and filesize < 500KB
+        and (
+            pe.imphash() == "dd2b8d7f4260079b8cac4a3780a4f7c6"
+            or ( 2 of ($c_*) )
+            or (
+                pe.exports("GetFileVersionInfoW") and pe.exports("VerQueryValueW")
+                and pe.exports("CurrentIP") and pe.exports("ConstructPartialMsgVW")
+                and $s_mingw
+            )
+            or ( 4 of ($exp*) and $s_sys and 1 of ($c_*) )
+        )
+}
