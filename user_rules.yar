@@ -2028,3 +2028,122 @@ rule MAL_SideLoad_CopilotEdgeEnCrashRep_Build_7C366C5B_FC928368
         and ( $cfg_blob or $rc4_key )
         and 3 of ($tpl_*, $ct_*, $sec_name)
 }
+import "pe"
+
+rule MAL_Win64_Evasive_loader_backdoor_API_hashing_anti_D971D5EA : malware evasive_loader_backdoor
+{
+    meta:
+        description         = "Detects c/c++ Evasive loader / backdoor (API hashing, anti-analysis) sample CFCA4BC12C6A24C98DA72FB565BA0FC4 via author strings and patterns from sub_18003DB5A, sub_18003D690, sub_180036ED4, sub_18001CB70, sub_18003D7F0"
+        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        date                = "2026-12-18"
+        hash                = "d971d5eae6443e601e1d8f3bd1dce8e82e2810ce80c6211f27af95a8b0fd8808"
+        md5                 = "cfca4bc12c6a24c98da72fb565ba0fc4"
+        classification      = "MALWARE"
+        malware_type        = "Evasive loader / backdoor (API hashing, anti-analysis)"
+        confidence          = "78%"
+        generalization      = "balanced"
+        file_type           = "PE DLL"
+        signature           = "sample: invalid - file modified after signing - digest mismatch (TRUST_E_BAD_DIGEST)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "SetTaskSpeed(%s):HttpMaxSpeed:%d,P2PMaxSpeed:%d,TotalMinSpeed:%d,UploadMaxPercent:%d,UploadMaxSpeed:%d" ascii // distinctive author string - sub_180045480
+        $s2 = "UpdateGlobalSpeed(WorkMode:%d):HttpMaxSpeed:%d,P2PMaxSpeed:%d,TotalMinSpeed:%d,UploadMaxPercent:%d,UploadMaxSpeed:%d" ascii // distinctive author string - sub_1800451F0
+        $s3 = "OnSetTimeOutRequest(%s) ConnTimeOut:%u, RecvTimeOut:%u" ascii // distinctive author string - sub_180045840
+        $s4 = "OnGetTaskInfoRequest(%s) Filesize:%u DownloadSize:%u TaskStatus:%u" ascii // distinctive author string - sub_180045D90
+        $s5 = "OnIdle %s Filesize:%u DownloadSize:%u TaskStatus:%u TaskSpeed[%u,%u]:%u" ascii // distinctive author string - sub_180045FE0
+        $s6 = "Set log file pointer at end fail , error id = %d !" ascii wide // distinctive author string - sub_1800033E0
+        $s7 = "url :%s complete but not found in MapTask hashcode : %u" ascii // distinctive author string - sub_180043900
+        $s8 = "_StartTask: RefCount == %d RealOpen == %d %s" ascii // distinctive author string - sub_180042300
+        $s9 = "OnSetTaskSpeedRequest(%s) Speed:%u" ascii // distinctive author string - sub_1800456E0
+        $s10 = "UserSetSpeedLimit type:%u speed:%u" ascii // distinctive author string - sub_1800474D0
+
+        // XOR decryption loop: sub_18003DB5A @ 0x18003DD87 (23/36 bytes fixed, 1x in sample)
+        $c1 = {
+            C6 85 ?? ?? ?? ?? AA        // mov byte ptr [rbp+0A0h+arg_0], 0AAh
+            49 8B CC                    // mov rcx, r12
+            66 0F 1F 84 00 ?? ?? ?? ??  // nop word ptr [rax+rax+00000000h]
+            0F B6 85 ?? ?? ?? ??        // movzx eax, byte ptr [rbp+0A0h+arg_0]
+            30 44 0D ??                 // xor byte ptr [rbp+rcx+0A0h+var_110], al
+            48 FF C1                    // inc rcx
+            48 3B CB                    // cmp rcx, rbx
+        }
+
+        // XOR decryption loop: sub_18003D690 @ 0x18003D6AF (36/37 bytes fixed, 1x in sample)
+        $c2 = {
+            83 CA 20              // or edx, 20h
+            41 80 F8 19           // cmp r8b, 19h
+            45 0F B6 41 FF        // movzx r8d, byte ptr [r9-1]
+            0F 47 D1              // cmova edx, ecx
+            41 33 D2              // xor edx, r10d
+            44 69 D2 93 01 00 01  // imul r10d, edx, 1000193h
+            45 84 C0              // test r8b, r8b
+            75 ??                 // jnz short loc_18003D6A1
+            41 81 FA 54 EE E9 19  // cmp r10d, 19E9EE54h
+        }
+
+        // dynamic resolution: sub_180036ED4 @ 0x18003709A (40/44 bytes fixed, 1x in sample)
+        $c3 = {
+            48 85 C0        // test rax, rax
+            74 ??           // jz short loc_1800370AF
+            44 8B CD        // mov r9d, ebp
+            4D 8B C5        // mov r8, r13
+            49 8B D6        // mov rdx, r14
+            48 8B CB        // mov rcx, rbx
+            FF D0           // call rax
+            EB ??           // jmp short loc_1800370B1
+            33 C0           // xor eax, eax
+            48 8B 5C 24 ??  // mov rbx, [rsp+68h+arg_0]
+            48 8B 6C 24 ??  // mov rbp, [rsp+68h+arg_8]
+            48 83 C4 40     // add rsp, 40h
+            41 5E           // pop r14
+            41 5D           // pop r13
+            41 5C           // pop r12
+            5F              // pop rdi
+        }
+
+        // dynamic resolution: sub_18001CB70 @ 0x18001CBE5 (33/42 bytes fixed, 1x in sample)
+        $c4 = {
+            4C 8B D8        // mov r11, rax
+            48 8B 44 24 ??  // mov rax, [rsp+38h+arg_0]
+            4C 89 18        // mov [rax], r11
+            48 8B 44 24 ??  // mov rax, [rsp+38h+arg_0]
+            48 83 38 00     // cmp qword ptr [rax], 0
+            75 ??           // jnz short loc_18001CC05
+            48 8B 4C 24 ??  // mov rcx, [rsp+38h+arg_0]
+            E8 ?? ?? ?? ??  // call sub_18001CC30
+            48 8B 44 24 ??  // mov rax, [rsp+38h+arg_0]
+            48 83 78 08 00  // cmp qword ptr [rax+8], 0
+        }
+
+        // dynamic resolution: sub_18003D7F0 @ 0x18003D823 (43/44 bytes fixed, 1x in sample)
+        $c5 = {
+            41 BA 90 E8 0D EA  // mov r10d, 0EA0DE890h
+            4A 8D 0C 9B        // lea rcx, [rbx+r11*4]
+            8B 14 29           // mov edx, [rcx+rbp]
+            44 0F B6 04 1A     // movzx r8d, byte ptr [rdx+rbx]
+            4C 8D 4A 01        // lea r9, [rdx+1]
+            4C 03 CB           // add r9, rbx
+            45 84 C0           // test r8b, r8b
+            74 ??              // jz short loc_18003D876
+            41 0F BE C8        // movsx ecx, r8b
+            4D 8D 49 01        // lea r9, [r9+1]
+            41 80 E8 41        // sub r8b, 41h
+            8B D1              // mov edx, ecx
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 896KB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 7 of ($s*) and 1 of ($c*) )
+            or 2 of ($c*)
+        )
+}
