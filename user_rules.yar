@@ -2220,3 +2220,236 @@ rule WSBank_Profiler_Variant
             ( 2 of ($sq*) and 4 of ($b*) and (2 of ($geo*) or 2 of ($js*) or $sql3 or $tmp) )
         )
 }
+import "pe"
+
+rule MAL_Win64_Loader_DLL_side_loading_F1459E0F : malware loader
+{
+    meta:
+        description         = "Detects Loader (DLL side-loading) sample 73ED0DDBF97B1F025AF3697F61F4A863 via patterns from sub_39CE01FE0, sub_39CE04C10, StartAddress, sub_39CE01530"
+        author              = "Pushpendra Bharala"
+        date                = "2026-12-18"
+        hash                = "f1459e0fd9a5c3b3c26ae56e33bcba079a8ebce9d4162f8b4de2e815a9608eff"
+        md5                 = "73ed0ddbf97b1f025af3697f61f4a863"
+        classification      = "MALWARE"
+        malware_type        = "Loader (DLL side-loading)"
+        confidence          = "86%"
+        generalization      = "balanced"
+        file_type           = "PE DLL"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+
+        // XOR decryption loop (key 0xA): sub_39CE01FE0 @ 0x39CE02284 (39/39 bytes fixed, 1x in sample)
+        $c1 = {
+            49 83 C0 02     // add r8, 2
+            49 83 C1 02     // add r9, 2
+            49 83 C2 02     // add r10, 2
+            41 0F B6 49 FF  // movzx ecx, byte ptr [r9-1]
+            30 E1           // xor cl, ah
+            41 32 41 FE     // xor al, [r9-2]
+            C1 E1 08        // shl ecx, 8
+            0F B6 C0        // movzx eax, al
+            09 C8           // or eax, ecx
+            66 41 89 42 FE  // mov [r10-2], ax
+            4D 39 C3        // cmp r11, r8
+        }
+
+        // file: sub_39CE04C10 @ 0x39CE05297 (36/44 bytes fixed, 1x in sample)
+        $c2 = {
+            0F 29 84 24 ?? ?? ?? ??  // movaps [rsp+0BF8h+var_9C8], xmm0
+            90                       // nop
+            89 D0                    // mov eax, edx
+            44 0F B6 01              // movzx r8d, byte ptr [rcx]
+            83 C2 01                 // add edx, 1
+            48 83 C1 01              // add rcx, 1
+            83 E0 0F                 // and eax, 0Fh
+            0F B6 9C 04 ?? ?? ?? ??  // movzx ebx, byte ptr [rsp+rax+0BF8h+StartupInfo.cb]
+            44 01 C3                 // add ebx, r8d
+            42 8D 04 0B              // lea eax, [rbx+r9]
+            44 0F B6 C8              // movzx r9d, al
+        }
+
+        // discovery: StartAddress @ 0x39CE01446 (34/43 bytes fixed, 1x in sample)
+        $c3 = {
+            66 2E 0F 1F 84 00 ?? ?? ?? ??  // nop word ptr [rax+rax+00000000h]
+            31 D2                          // xor edx, edx
+            48 8D 0D ?? ?? ?? ??           // lea rcx, EnumFunc
+            FF D7                          // call rdi
+            B9 64 00 00 00                 // mov ecx, 64h
+            FF D6                          // call rsi
+            83 EB 01                       // sub ebx, 1
+            75 ??                          // jnz short loc_39CE01450
+            48 83 C4 20                    // add rsp, 20h
+            31 C0                          // xor eax, eax
+            5B                             // pop rbx
+            5E                             // pop rsi
+            5F                             // pop rdi
+            C3                             // retn
+        }
+
+        // discovery: sub_39CE01530 @ 0x39CE019BD (39/44 bytes fixed, 1x in sample)
+        $c4 = {
+            89 F2                    // mov edx, esi
+            41 31 F0                 // xor r8d, esi
+            30 F0                    // xor al, dh
+            45 0F B6 C0              // movzx r8d, r8b
+            44 89 E2                 // mov edx, r12d
+            41 89 C1                 // mov r9d, eax
+            41 C1 E1 08              // shl r9d, 8
+            45 09 C1                 // or r9d, r8d
+            44 0F B7 05 ?? ?? ?? ??  // movzx r8d, cs:word_39CE180CA
+            66 44 89 4C 24 ??        // mov [rsp+0AE8h+var_A98], r9w
+            44 89 C0                 // mov eax, r8d
+            45 31 C2                 // xor r10d, r8d
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 189KB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        2 of ($c*)
+}
+import "pe"
+
+rule MAL_Win32_Loader_DLL_side_loading_likely_Winos4_0__2659CC3D : malware loader
+{
+    meta:
+        description         = "Detects c/c++ Loader (DLL side-loading) \x14 likely Winos4.0 / ValleyRAT (Silver Fox) sample 4009B275709ECC7ED2BD1CF2C4A15EBC via author strings and patterns from sub_10002DC0, sub_100043A0, sub_1001AD7F, sub_1001A8A8, sub_10020BB9"
+        author              = "Pushpendra Bharala"
+        date                = "2026-12-18"
+        hash                = "2659cc3db2cfc17c13f517fd1ea537413f4183073c7921d661953178130f6b24"
+        md5                 = "4009b275709ecc7ed2bd1cf2c4a15ebc"
+        classification      = "MALWARE"
+        malware_type        = "Loader (DLL side-loading) \x14 likely Winos4.0 / ValleyRAT (Silver Fox)"
+        confidence          = "97%"
+        family_hint         = "Winos4.0 / ValleyRAT (Silver Fox) (facai2024, carqsessiont, cmanager)"
+        generalization      = "balanced"
+        file_type           = "PE DLL"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = ":Sun:Sunday:Mon:Monday:Tue:Tuesday:Wed:Wednesday:Thu:Thursday:Fri:Friday:Sat:Saturday" ascii wide // distinctive author string - sub_100BD0C0
+        $s2 = "regex_error(error_backref): The expression contained an invalid back reference." ascii // distinctive author string - sub_1006D3F0
+        $s3 = "regex_error(error_badbrace): The expression contained an invalid range in a {} expression." ascii // distinctive author string - sub_1006D3F0
+        $s4 = "regex_error(error_badrepeat): One of *?+{ was not preceded by a valid regular expression." ascii // distinctive author string - sub_1006D3F0
+        $s5 = "regex_error(error_brace): The expression contained mismatched { and }." ascii // distinctive author string - sub_1006D3F0
+        $s6 = "regex_error(error_brack): The expression contained mismatched [ and ]." ascii // distinctive author string - sub_1006D3F0
+        $s7 = "regex_error(error_collate): The expression contained an invalid collating element name." ascii // distinctive author string - sub_1006D3F0
+        $s8 = "regex_error(error_ctype): The expression contained an invalid character class name." ascii // distinctive author string - sub_1006D3F0
+        $s9 = "regex_error(error_escape): The expression contained an invalid escaped character, or a trailing escape." ascii // distinctive author string - sub_1006D3F0
+        $s10 = "regex_error(error_paren): The expression contained mismatched ( and )." ascii // distinctive author string - sub_1006D3F0
+
+        // FNV-1 offset basis: sub_10002DC0 @ 0x10002DDB (42/43 bytes fixed, 1x in sample)
+        $c1 = {
+            53                 // push ebx
+            8B 5D ??           // mov ebx, [ebp+arg_4]
+            57                 // push edi
+            8B F9              // mov edi, ecx
+            0F B6 03           // movzx eax, byte ptr [ebx]
+            0F B6 53 01        // movzx edx, byte ptr [ebx+1]
+            35 C5 9D 1C 81     // xor eax, 811C9DC5h
+            0F B6 4B 03        // movzx ecx, byte ptr [ebx+3]
+            69 C0 93 01 00 01  // imul eax, 1000193h
+            33 D0              // xor edx, eax
+            69 C2 93 01 00 01  // imul eax, edx, 1000193h
+            0F B6 53 02        // movzx edx, byte ptr [ebx+2]
+            33 D0              // xor edx, eax
+        }
+
+        // FNV-1 offset basis: sub_100043A0 @ 0x100044AE (35/41 bytes fixed, 1x in sample)
+        $c2 = {
+            89 45 ??           // mov [ebp+var_18], eax
+            E8 ?? ?? ?? ??     // call sub_10006960
+            8B 55 ??           // mov edx, [ebp+arg_0]
+            0F B6 C2           // movzx eax, dl
+            35 C5 9D 1C 81     // xor eax, 811C9DC5h
+            69 C8 93 01 00 01  // imul ecx, eax, 1000193h
+            8B C2              // mov eax, edx
+            C1 E8 08           // shr eax, 8
+            0F B6 C0           // movzx eax, al
+            33 C1              // xor eax, ecx
+            69 C8 93 01 00 01  // imul ecx, eax, 1000193h
+        }
+
+        // code injection / in-memory loading: sub_1001AD7F @ 0x1001AD86 (27/40 bytes fixed, 1x in sample)
+        $c3 = {
+            56                 // push esi
+            8B F1              // mov esi, ecx
+            57                 // push edi
+            33 FF              // xor edi, edi
+            39 7E 2C           // cmp [esi+2Ch], edi
+            0F 85 ?? ?? ?? ??  // jnz loc_1001AE8D
+            6A 1C              // push 1Ch
+            8D 45 ??           // lea eax, [ebp+var_1C]
+            57                 // push edi
+            50                 // push eax
+            E8 ?? ?? ?? ??     // call sub_100D7D70
+            83 C4 0C           // add esp, 0Ch
+            E8 ?? ?? ?? ??     // call sub_10019695
+            57                 // push edi
+            57                 // push edi
+            6A 01              // push 1
+            57                 // push edi
+        }
+
+        // code injection / in-memory loading: sub_1001A8A8 @ 0x1001A8DD (33/44 bytes fixed, 1x in sample)
+        $c4 = {
+            8B CF                 // mov ecx, edi
+            FF 75 ??              // push [ebp+arg_C]
+            83 C8 04              // or eax, 4
+            C7 45 ?? FF FF FF FF  // mov [ebp+var_4], 0FFFFFFFFh
+            50                    // push eax
+            E8 ?? ?? ?? ??        // call sub_1001AD7F
+            85 C0                 // test eax, eax
+            75 ??                 // jnz short loc_1001A90B
+            8B 07                 // mov eax, [edi]
+            8B 70 78              // mov esi, [eax+78h]
+            8B CE                 // mov ecx, esi
+            FF 15 ?? ?? ?? ??     // call ds:___guard_check_icall_fptr
+            8B CF                 // mov ecx, edi
+            FF D6                 // call esi
+            33 C0                 // xor eax, eax
+        }
+
+        // code injection / in-memory loading: sub_10020BB9 @ 0x10020BDB (30/44 bytes fixed, 1x in sample)
+        $c5 = {
+            83 7E 28 00        // cmp dword ptr [esi+28h], 0
+            75 ??              // jnz short loc_10020BFE
+            FF 15 ?? ?? ?? ??  // call ds:__imp_GetCurrentThreadId
+            50                 // push eax
+            6A 00              // push 0
+            68 ?? ?? ?? ??     // push offset sub_10026263
+            6A 05              // push 5
+            FF 15 ?? ?? ?? ??  // call ds:__imp_SetWindowsHookExW
+            89 46 28           // mov [esi+28h], eax
+            85 C0              // test eax, eax
+            74 ??              // jz short loc_10020C0C
+            89 7E 14           // mov [esi+14h], edi
+            5F                 // pop edi
+            5E                 // pop esi
+            5D                 // pop ebp
+            C2 04 00           // retn 4
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 6MB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 7 of ($s*) and 1 of ($c*) )
+            or 2 of ($c*)
+        )
+}
