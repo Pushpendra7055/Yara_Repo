@@ -2147,3 +2147,76 @@ rule MAL_Win64_Evasive_loader_backdoor_API_hashing_anti_D971D5EA : malware evasi
             or 2 of ($c*)
         )
 }
+import "pe"
+
+rule WSBank_Profiler_Variant
+{
+    meta:
+        description = "WSBank-family .NET profiler: browser history/cookie scan for bank domains + WhatsApp last-wid harvesting + geo-IP + JSON exfil. Built to survive changes to C2, renaming and bank list"
+        author      = "Pushpendra Bharala"
+        date        = "2026-12-18"
+        reference   = "c56ee4790876422cbb98f0ec5ea01ba0238ce8d93f4b3128649c1cab9728dc0c"
+        family      = "WSBank"
+
+    strings:
+        // #Strings heap: type / method / field names (ASCII)
+        $m1 = "ScanLastWid" ascii
+        $m2 = "DetectWhatsApp" ascii
+        $m3 = "GetIpAndRegion" ascii
+        $m4 = "ScanFirefoxCookies" ascii
+        $m5 = "ScanAllBrowsers" ascii
+        $m6 = "CopyFileShared" ascii
+        $m7 = "ChromeBrowsersFor" ascii
+        $m8 = "GeoFromJson" ascii
+        $m9 = "WSBank" ascii fullword
+
+        // #US heap: literals (UTF-16)
+        $wa1 = "last-wid" wide
+        $wa2 = "EBWebView" wide
+        $wa3 = "whatsapp" wide
+
+        $sq1 = "SELECT url, visit_count FROM urls" wide
+        $sq2 = "SELECT host_key FROM cookies" wide
+        $sq3 = "SELECT url, visit_count FROM moz_places" wide
+        $sq4 = "SELECT host FROM moz_cookies" wide
+
+        $geo1 = "ip-api.com/json/?lang=zh" wide
+        $geo2 = "ipwho.is/?lang=zh" wide
+        $geo3 = "ipinfo.io/json" wide
+        $geo4 = "api.ipify.org" wide
+
+        $js1 = "{\"computer\":\"" wide
+        $js2 = "\"whatsapp\":\"" wide
+        $js3 = "\"records\":[" wide
+        $js4 = "{\"browser\":\"" wide
+        $js5 = "\"bank\":\"" wide
+
+        $tmp  = "wsbank_" wide nocase
+        $sql3 = "winsqlite3.dll" ascii wide
+
+        // Malaysian bank domains (target list)
+        $b1 = "maybank2u.com.my" wide
+        $b2 = "cimbclicks.com.my" wide
+        $b3 = "pbebank.com" wide
+        $b4 = "rhbgroup.com" wide
+        $b5 = "hongleongconnect.com.my" wide
+        $b6 = "ambank.com.my" wide
+        $b7 = "bankislam.com.my" wide
+        $b8 = "bankrakyat.com.my" wide
+        $b9 = "alrajhibank.com.my" wide
+        $b10 = "affinbank.com.my" wide
+
+    condition:
+        uint16(0) == 0x5A4D and filesize < 5MB and
+        pe.imports("mscoree.dll", "_CorExeMain") and
+        (
+            // same code base, possibly with renamed C2 / bank list
+            4 of ($m*)
+            or
+            // renamed methods: WhatsApp ID harvest + browser DB queries + exfil JSON
+            ( $wa1 and 1 of ($wa2, $wa3) and 2 of ($sq*) and 2 of ($js*) )
+            or
+            // bank-domain scanner: browser history/cookie SQL + bank list + geo/exfil
+            ( 2 of ($sq*) and 4 of ($b*) and (2 of ($geo*) or 2 of ($js*) or $sql3 or $tmp) )
+        )
+}
