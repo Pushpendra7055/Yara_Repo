@@ -2453,3 +2453,44 @@ rule MAL_Win32_Loader_DLL_side_loading_likely_Winos4_0__2659CC3D : malware loade
             or 2 of ($c*)
         )
 }
+import "pe"
+
+rule MAL_Win32_Ransomware_BE9CB697 : malware ransomware
+{
+    meta:
+        description         = "Detects c/c++ Ransomware sample 6944333A86E5C753E016E5525047A4E1 via author strings"
+        author              = "Pushpendra Bharala"
+        date                = "2026-12-18"
+        hash                = "be9cb69705da02ced6f7f8374654b6cdb92e416a09b41caa5842f90d8c1bd654"
+        md5                 = "6944333a86e5c753e016e5525047a4e1"
+        classification      = "MALWARE"
+        malware_type        = "Ransomware"
+        confidence          = "97%"
+        file_type           = "PE DLL"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "Unable to dump stack trace: Unable to open debug info: s" ascii // distinctive author string - sub_10026B10
+        $s2 = "additional stack frames skipped...)\ninvalid enum value" ascii // distinctive author string - sub_10029300
+        $s3 = "source and destination arguments have non-equal lengths" ascii // distinctive author string - sub_100025D0
+        $s4 = "error.Unexpected NTSTATUS=0xx" ascii // distinctive author string - sub_10060210
+        $s5 = "error.Unexpected: GetLastError(d" ascii // distinctive author string - sub_100442C0
+        $s6 = "for loop over objects with non-equal lengths" ascii // distinctive author string - sub_100566D0
+        $s7 = "shift amount is greater than the type size" ascii // distinctive author string - sub_10007080
+        $s8 = "'noreturn' function returned" ascii // distinctive author string - sub_10028F60
+        $s9 = "integer does not fit in destination type" ascii // distinctive author string - sub_10002630
+        $s10 = "sentinel mismatch: expected anyany" ascii // distinctive author string - sub_10044C70
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 21MB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        7 of ($s*)
+}
