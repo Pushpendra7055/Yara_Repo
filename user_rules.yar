@@ -2494,3 +2494,130 @@ rule MAL_Win32_Ransomware_BE9CB697 : malware ransomware
         ) and
         7 of ($s*)
 }
+import "pe"
+
+rule MAL_Win64_Loader_DLL_side_loading_0924C28C : malware loader
+{
+    meta:
+        description         = "Detects c/c++ Loader (DLL side-loading) sample B0BF1340F366A770FB9EBAB501E2282A.fil via author strings and patterns from sub_180127D70, sub_1801277C0, sub_18012E45C, sub_18013F428, sub_18013414C"
+        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        date                = "2026-12-18"
+        hash                = "0924c28cb6be6545f881f5c04c41d198375c243ecb7bc22b0873c59ab61aea5b"
+        md5                 = "b0bf1340f366a770fb9ebab501e2282a"
+        classification      = "MALWARE"
+        malware_type        = "Loader (DLL side-loading)"
+        confidence          = "97%"
+        generalization      = "balanced"
+        file_type           = "PE DLL"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = ".method static void Main() cil managed\x0D\n{\x0D\n  .entrypoint\x0D\n  .maxstack 0\x0D\n  loop:\x0D\n  br.s loop\x0D\n}" ascii // distinctive author string - sub_1801190A0
+        $s2 = "(api decrypt FAIL)" ascii // suspicious keyword - sub_18010A680
+        $s3 = "(dll decrypt FAIL)" ascii // suspicious keyword - sub_18010A680
+        $s4 = "using System.Threading;\x0D\nclass LabTripHangCs {\x0D\n  static void Main() { Thread.Sleep(Timeout.Infinite); }\x0D\n}" ascii // distinctive author string - sub_180118F50
+        $s5 = ".assembly extern mscorlib {}\x0D\n.assembly lab_trip_hang {}" ascii // distinctive author string - sub_1801190A0
+        $s6 = "\\SysWOW64\\scrobj.dll" ascii // executable or script name - sub_1801198E0
+        $s7 = ".namespace L%05d { .class C%05d { } }" ascii // distinctive author string - sub_1801190A0
+        $s8 = "failure %s reset= 86400 actions= //" ascii // distinctive author string - sub_1800FF0C0
+        $s9 = "SumatraPDF.exe" ascii // executable or script name - sub_1800013E0
+        $s10 = "mod=0x%08lX fn=0x%08lX" ascii // distinctive author string - sub_18010A680
+
+        // XOR decryption loop: sub_180127D70 @ 0x180127F37 (40/41 bytes fixed, 1x in sample)
+        $c1 = {
+            6B C8 2F           // imul ecx, eax, 2Fh
+            80 C1 3D           // add cl, 3Dh
+            0F B6 C1           // movzx eax, cl
+            03 D0              // add edx, eax
+            41 33 D1           // xor edx, r9d
+            C1 CA 13           // ror edx, 13h
+            69 C2 6B CA EB 85  // imul eax, edx, 85EBCA6Bh
+            44 8B C8           // mov r9d, eax
+            41 C1 E9 10        // shr r9d, 10h
+            44 33 C8           // xor r9d, eax
+            45 84 C0           // test r8b, r8b
+            75 ??              // jnz short loc_180127F10
+            41 8B C9           // mov ecx, r9d
+        }
+
+        // XOR decryption loop: sub_1801277C0 @ 0x180127814 (39/40 bytes fixed, 1x in sample)
+        $c2 = {
+            44 0F B6 0B        // movzx r9d, byte ptr [rbx]
+            80 C1 3D           // add cl, 3Dh
+            0F B6 D1           // movzx edx, cl
+            03 D0              // add edx, eax
+            33 D7              // xor edx, edi
+            C1 CA 13           // ror edx, 13h
+            69 C2 6B CA EB 85  // imul eax, edx, 85EBCA6Bh
+            8B F8              // mov edi, eax
+            C1 EF 10           // shr edi, 10h
+            33 F8              // xor edi, eax
+            45 84 C9           // test r9b, r9b
+            75 ??              // jnz short loc_180127802
+            45 33 C0           // xor r8d, r8d
+            8B D7              // mov edx, edi
+        }
+
+        // dynamic resolution: sub_18012E45C @ 0x18012E489 (19/31 bytes fixed, 1x in sample)
+        $c3 = {
+            48 8B CB              // mov rcx, rbx
+            48 89 05 ?? ?? ?? ??  // mov cs:qword_180273120, rax
+            FF 15 ?? ?? ?? ??     // call cs:GetProcAddress
+            48 89 05 ?? ?? ?? ??  // mov cs:qword_180273128, rax
+            33 C0                 // xor eax, eax
+            48 83 C4 20           // add rsp, 20h
+            5B                    // pop rbx
+            C3                    // retn
+        }
+
+        // dynamic resolution: sub_18013F428 @ 0x18013F58F (40/43 bytes fixed, 1x in sample)
+        $c4 = {
+            48 8B 5C 24 ??           // mov rbx, [rsp+48h+arg_0]
+            48 8B 74 24 ??           // mov rsi, [rsp+48h+arg_18]
+            48 83 C4 20              // add rsp, 20h
+            41 5F                    // pop r15
+            41 5E                    // pop r14
+            41 5D                    // pop r13
+            41 5C                    // pop r12
+            5F                       // pop rdi
+            C3                       // retn
+            48 8B C3                 // mov rax, rbx
+            49 87 84 FD 20 3E 27 00  // xchg rax, rva qword_180273E20[r13+rdi*8]
+            48 85 C0                 // test rax, rax
+            74 ??                    // jz short loc_18013F5C0
+            48 8B CB                 // mov rcx, rbx
+        }
+
+        // dynamic resolution: sub_18013414C @ 0x18013415E (40/44 bytes fixed, 1x in sample)
+        $c5 = {
+            41 55                    // push r13
+            41 56                    // push r14
+            41 57                    // push r15
+            48 83 EC 20              // sub rsp, 20h
+            8B F9                    // mov edi, ecx
+            4C 8D 3D ?? ?? ?? ??     // lea r15, cs:180000000h
+            49 83 CE FF              // or r14, 0FFFFFFFFFFFFFFFFh
+            4D 8B E1                 // mov r12, r9
+            49 8B E8                 // mov rbp, r8
+            4C 8B EA                 // mov r13, rdx
+            49 8B 84 FF 08 38 27 00  // mov rax, rva qword_180273808[r15+rdi*8]
+            90                       // nop
+            49 3B C6                 // cmp rax, r14
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 12MB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 7 of ($s*) and 1 of ($c*) )
+            or 2 of ($c*)
+        )
+}
