@@ -2621,3 +2621,90 @@ rule MAL_Win64_Loader_DLL_side_loading_0924C28C : malware loader
             or 2 of ($c*)
         )
 }
+import "pe"
+
+rule MAL_Win64_Loader_Dropper_9D4A1DB2 : malware loader_dropper
+{
+    meta:
+        description         = "Detects c/c++ Loader / Dropper sample 57469D15B55750D2D381820F3664CFC1.fil via author strings and patterns from inject_apc, av_kill_round, setup_kernel_driver.isra.0"
+        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        date                = "2026-12-22"
+        hash                = "9d4a1db2ec245d2016517e0b94f970c62c68488ed5e9e3c95fb36255890dda29"
+        md5                 = "57469d15b55750d2d381820f3664cfc1"
+        classification      = "MALWARE"
+        malware_type        = "Loader / Dropper"
+        confidence          = "77%"
+        generalization      = "balanced"
+        file_type           = "PE DLL"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Real-Time Protection" ascii // distinctive author string - protection_thread
+        $s2 = "SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Spynet" ascii // distinctive author string - protection_thread
+        $s3 = "cmd.exe /c %s" ascii // command execution - run_cmd_hidden.constprop.0
+        $s4 = "SOFTWARE\\Microsoft\\Windows Defender\\Features" ascii // distinctive author string - protection_thread
+        $s5 = "SYSTEM\\CurrentControlSet\\Control\\CI\\Config" ascii // distinctive author string - protection_thread
+        $s6 = "VirtualQuery failed for %d bytes at address %p" ascii // distinctive author string - mark_section_writable
+        $s7 = "VirtualProtect failed with code 0x%x" ascii // distinctive author string - mark_section_writable
+        $s8 = "\\\\.\\mhyprot2" ascii // named pipe or device - setup_kernel_driver.isra.0
+        $s9 = "Address %p has no image-section" ascii // distinctive author string - mark_section_writable
+        $s10 = "%s\\mhyprot.sys" ascii // executable or script name - setup_kernel_driver.isra.0
+
+        // code injection / in-memory loading: inject_apc @ 0x2CB5B1574 (20/22 bytes fixed, 1x in sample)
+        $c1 = {
+            FF D7        // call rdi
+            85 C0        // test eax, eax
+            75 ??        // jnz short loc_2CB5B15B3
+            31 C0        // xor eax, eax
+            31 D2        // xor edx, edx
+            45 31 C9     // xor r9d, r9d
+            45 31 C0     // xor r8d, r8d
+            89 54 24 ??  // mov dword ptr [rsp+228h+bInheritHandles], edx
+            31 C9        // xor ecx, ecx
+        }
+
+        // code injection / in-memory loading: av_kill_round @ 0x2CB5B1921 (43/44 bytes fixed, 1x in sample)
+        $c2 = {
+            66 0F FC C5     // paddb xmm0, xmm5
+            66 0F FC F3     // paddb xmm6, xmm3
+            66 0F D8 C4     // psubusb xmm0, xmm4
+            66 0F 74 C2     // pcmpeqb xmm0, xmm2
+            66 0F 74 C2     // pcmpeqb xmm0, xmm2
+            66 0F DB C8     // pand xmm1, xmm0
+            66 0F DF C6     // pandn xmm0, xmm6
+            66 0F EB C1     // por xmm0, xmm1
+            0F 29 44 04 ??  // movaps xmmword ptr [rsp+rax+1C8h+Str], xmm0
+            48 83 C0 10     // add rax, 10h
+            48 39 D0        // cmp rax, rdx
+        }
+
+        // persistence / self-install: setup_kernel_driver.isra.0 @ 0x2CB5B1EA2 (37/43 bytes fixed, 1x in sample)
+        $c3 = {
+            74 ??                             // jz short loc_2CB5B1F03
+            41 89 C4                          // mov r12d, eax
+            48 8D 73 30                       // lea rsi, [rbx+30h]
+            4D 69 E4 28 01 00 00              // imul r12, 128h
+            49 01 F4                          // add r12, rsi
+            66 66 2E 0F 1F 84 00 ?? ?? ?? ??  // nop word ptr [rax+rax+00000000h]
+            48 8B 6E E8                       // mov rbp, [rsi-18h]
+            48 85 ED                          // test rbp, rbp
+            79 ??                             // jns short loc_2CB5B1EF7
+            0F B7 7E FE                       // movzx edi, word ptr [rsi-2]
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 3MB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 7 of ($s*) and 1 of ($c*) )
+            or 2 of ($c*)
+        )
+}
