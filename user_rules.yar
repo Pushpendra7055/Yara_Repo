@@ -2802,3 +2802,117 @@ rule Bot_Cliphist_Stage2_FakeTaskhostw
             )
         )
 }
+import "pe"
+
+rule MAL_Win64_Evasive_loader_backdoor_API_hashing_anti_B71FE641 : malware evasive_loader_backdoor
+{
+    meta:
+        description         = "Detects c/c++ Evasive loader / backdoor (API hashing, anti-analysis) sample 180CEA6E590425669DED55F9D76E86D3.fil via author strings and patterns from sub_180012780, sub_18000304C, sub_180012E80, sub_180013634, sub_1800013A8"
+        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        date                = "2026-12-24"
+        hash                = "b71fe641fe86501b1ed6f9e47950aa9e38c3c1716a593102b5bd6c8aec20a35b"
+        md5                 = "180cea6e590425669ded55f9d76e86d3"
+        classification      = "MALWARE"
+        malware_type        = "Evasive loader / backdoor (API hashing, anti-analysis)"
+        confidence          = "84%"
+        generalization      = "balanced"
+        file_type           = "PE DLL"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s1 = "PROBE: worker exceeded 45s fence - route marked dead (PAC/proxy stalled)" ascii // distinctive author string - sub_18000CDD4
+        $s2 = "\\StringFileInfo\\%04X%04X\\CompanyName" ascii // distinctive author string - sub_18000E9AC
+        $s3 = "https://" ascii wide // URL - sub_1800124F4
+        $s4 = "CoInitializeEx/CoCreateInstance" ascii // distinctive author string - sub_180005390
+        $s5 = "%s\\avp%04X.tmp" ascii // executable or script name - sub_180003F4C
+        $s6 = "\\VarFileInfo\\Translation" ascii // distinctive author string - sub_18000E9AC
+        $s7 = "%s\\Microsoft\\%08lX" ascii // distinctive author string - sub_180013E64
+        $s8 = "%s.tmp" ascii // executable or script name - sub_180006160
+        $s9 = "C:\\ProgramData" ascii // distinctive author string - sub_1800147B4
+        $s10 = "skip guard-off" ascii // distinctive author string - sub_1800048D8
+
+        // TEA delta (negated): sub_180012780 @ 0x1800129B9 (28/40 bytes fixed, 1x in sample)
+        $c1 = {
+            48 8B D8              // mov rbx, rax
+            E8 ?? ?? ?? ??        // call sub_180015FE8
+            48 8B C8              // mov rcx, rax
+            48 8B D3              // mov rdx, rbx
+            E8 ?? ?? ?? ??        // call sub_18000FC24
+            FF C6                 // inc esi
+            41 81 EE 47 86 C8 61  // sub r14d, 61C88647h
+            41 8A C7              // mov al, r15b
+            88 05 ?? ?? ?? ??     // mov cs:byte_1800442AC, al
+            83 FE 10              // cmp esi, 10h
+        }
+
+        // XOR decryption loop: sub_18000304C @ 0x18000329B (24/24 bytes fixed, 1x in sample)
+        $c2 = {
+            41 03 C0     // add eax, r8d
+            0F B6 C0     // movzx eax, al
+            47 88 04 3B  // mov [r11+r15], r8b
+            42 8A 04 38  // mov al, [rax+r15]
+            41 30 04 24  // xor [r12], al
+            4C 03 E3     // add r12, rbx
+            4C 2B F3     // sub r14, rbx
+        }
+
+        // dynamic resolution: sub_180012E80 @ 0x180012EBA (35/43 bytes fixed, 1x in sample)
+        $c3 = {
+            0F BE C2              // movsx eax, dl
+            6B C8 4A              // imul ecx, eax, 4Ah
+            80 E9 19              // sub cl, 19h
+            32 8C 16 ?? ?? ?? ??  // xor cl, ds:rva byte_18001D399[rsi+rdx]
+            88 4C 14 ??           // mov [rsp+rdx+180h+LibFileName], cl
+            48 03 D3              // add rdx, rbx
+            48 8D 42 01           // lea rax, [rdx+1]
+            48 83 F8 0C           // cmp rax, 0Ch
+            72 ??                 // jb short loc_180012EBA
+            48 8D 4C 24 ??        // lea rcx, [rsp+180h+LibFileName]
+            C6 44 24 ?? 00        // mov [rsp+180h+var_155], 0
+        }
+
+        // dynamic resolution: sub_180013634 @ 0x18001364F (32/37 bytes fixed, 1x in sample)
+        $c4 = {
+            33 D2                 // xor edx, edx
+            0F BE C2              // movsx eax, dl
+            4C 8D 05 ?? ?? ?? ??  // lea r8, unk_18001D371
+            6B C8 4A              // imul ecx, eax, 4Ah
+            80 C1 1F              // add cl, 1Fh
+            42 32 0C 02           // xor cl, [rdx+r8]
+            88 4C 14 ??           // mov [rsp+rdx+68h+LibFileName], cl
+            49 03 D1              // add rdx, r9
+            48 8D 42 01           // lea rax, [rdx+1]
+            48 83 F8 0D           // cmp rax, 0Dh
+        }
+
+        // dynamic resolution: sub_1800013A8 @ 0x18000148D (32/38 bytes fixed, 1x in sample)
+        $c5 = {
+            8D 5E F0              // lea ebx, [rsi-10h]
+            48 63 07              // movsxd rax, dword ptr [rdi]
+            49 39 2C C6           // cmp [r14+rax*8], rbp
+            75 ??                 // jnz short loc_1800014CD
+            83 7F FC 02           // cmp dword ptr [rdi-4], 2
+            74 ??                 // jz short loc_1800014AD
+            39 6F FC              // cmp [rdi-4], ebp
+            4C 8B 05 ?? ?? ?? ??  // mov r8, cs:qword_180020428
+            4C 0F 45 C1           // cmovnz r8, rcx
+            8B 57 F8              // mov edx, [rdi-8]
+            49 8B C8              // mov rcx, r8
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 247KB and
+        pe.is_pe and pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 7 of ($s*) and 1 of ($c*) )
+            or 2 of ($c*)
+        )
+}
