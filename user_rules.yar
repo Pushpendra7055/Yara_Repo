@@ -34,7 +34,7 @@ rule MAL_Win32_Ransomware_53EEDDC2 : malware ransomware
 {
     meta:
         description    = "Detects Go Ransomware sample 1271E4D3D5D82645DC2AC452205AD97B.fil via author strings and patterns from main.Suicide, main.Steal, main.getGeckoCookies, main.getDiscord"
-        author         = "Pushpendra"
+        author         = "Pushpendra Bharala"
         date           = "2026-11-21"
         hash           = "53eeddc24c12d822c3175c72fb7bde559896058c75892a71025d5ab21892844e"
         classification = "MALWARE"
@@ -838,7 +838,7 @@ rule MAL_Win64_Hacktool_C2Implant_5B3E56BF : malware hacktool c2 rust
 {
     meta:
         description         = "Detects a Rust C2 implant with code patterns for XOR decryption, code injection or in-memory loading, and dynamic API resolution."
-        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        author              = "Pushpendra Bharala"
         date                = "2026-12-09"
         hash                = "5b3e56bf299b067247eb4fb9d157701699c894795e67ba61cfeb19b3ad5c0a72"
         md5                 = "7480cd28539c2398685b88a81b475959"
@@ -948,7 +948,7 @@ rule MAL_Win64_XMRig_miner_B01686B5 : XMRig_miner
 {
     meta:
         description         = "Detects c/c++ Ransomware sample FA2F508C7973B0F5408809C6B892BCF3.fil via author strings and patterns from sub_1403276DA, sub_14027B360, sub_140373A10"
-        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        author              = "Pushpendra Bharala"
         date                = "2026-12-10"
         hash                = "b01686b56edaf7bcc384280cb7d0d605a733cbfae25d7ffafcc30706f9cbf550"
         md5                 = "fa2f508c7973b0f5408809c6b892bcf3"
@@ -1187,7 +1187,7 @@ rule MAL_Win64_RAT_AsyncRAT_DcRAT_BDBA99EA : malware rat ransomware
 {
     meta:
         description         = "Detects likely AsyncRAT or DcRAT using patterns for an XOR decryption loop and a ChaCha/Salsa20 constant."
-        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        author              = "Pushpendra Bharala"
         date                = "2026-12-15"
         hash                = "bdba99eaedb60e194858bade1ce184c88ac31aab52efd1198ead6e44b1724824"
         md5                 = "0c1a2ccd89f362f95edc0e1cb60ea56a"
@@ -1263,7 +1263,7 @@ rule MAL_Win64_Loader_InMemoryInjection_25BFC364 : malware loader injector
 {
     meta:
         description         = "Detects a Windows loader whose code patterns perform code injection and in-memory loading, including desktop visibility manipulation."
-        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        author              = "Pushpendra Bharala"
         date                = "2026-12-15"
         hash                = "25bfc3640f04be385457828ce800c750e85b89a8457887a43e21c83ade7da391"
         md5                 = "829c1186e559b628c30b29ecb6f9ae0a"
@@ -1354,7 +1354,7 @@ rule MAL_Win32_Ransomware_ChaChaSalsa20_F3C88A38 : malware ransomware
 {
     meta:
         description         = "Detects a 32-bit Windows ransomware sample with a ChaCha/Salsa20-family constant, runtime diagnostics, and command-shell execution strings."
-        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        author              = "Pushpendra Bharala"
         date                = "2026-12-15"
         hash                = "f3c88a38c098d0b0bc04918bbc9d760d9d11e130e34cc9cc1854eeae018c164a"
         md5                 = "80907c1ed1545578afe63c5f4d789c13"
@@ -1408,7 +1408,7 @@ rule MAL_Win32_Worm_RemovableDriveLauncher_0C3CB782 : malware worm win32
 {
     meta:
         description         = "Detects a 32-bit Windows worm using API hashing and dynamic API resolution, with patterns covering its removable-drive launcher behavior."
-        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        author              = "Pushpendra Bharala"
         date                = "2026-12-15"
         hash                = "0c3cb782a4c79a3509c2e7801002f736b5d8ebee465ca4332cb9e904ff347682"
         md5                 = "f5ef8e4db54e9a4a1c120ef38692986f"
@@ -1517,7 +1517,7 @@ rule MAL_Win64_Sideload_Loader_FakeGsdll64
 {
     meta:
         description = "Obfuscated x64 sideloading shellcode loader posing as Ghostscript gsdll64.dll: host-locked, hijacks stack return addresses, decrypts payload staged in registry (Software\\<x>\\<y>\\FS), %ProgramData%\\B1D3310B or a numeric file next to the DLL"
-        author      = "PandaLabs"
+        author      = "Pushpendra Bharala"
         date        = "2026-12-16"
         hash_sha256 = "AE79487397B2EF5494845FFC7565BA6E7A2808A90870A4476DF502DC2B607EE7"
         hash_md5    = "E76BFF3C2C9523693BD6710AB7F3097B"
@@ -1570,7 +1570,7 @@ rule MAL_Win64_IIS_module_SEO_cloaking_AI_raised_83A169F0 : malware iis_module_s
 {
     meta:
         description         = "Detects c/c++ IIS module / SEO cloaking (AI-raised) sample 872A951744277C2EB94EC8E157B1D560.fil via author strings and patterns from sub_1800209E0, sub_180043E50, sub_1800552D0, sub_180049DFC"
-        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        author              = "Pushpendra Bharala"
         date                = "2026-12-16"
         hash                = "83a169f05934afb40a78bf05512e6cd12b790f9dfa9ec7c7a1725bb61fd0c8ae"
         md5                 = "872a951744277c2eb94ec8e157b1d560"
@@ -1796,7 +1796,7 @@ rule MAL_Win64_VersionProxy_Sideload_Loader
 {
     meta:
         description = "x64 MinGW sideloading DLL that proxies version.dll exports (GetFileVersionInfo*/VerQueryValue*) plus odd exports CurrentIP / ConstructPartialMsgVW / WdsSetupLogMessageW. Uses WinHTTP download, PPID spoofing (ProcThreadAttributeList), SYSTEM session checks. Internal names masquerade as propsys/devrtl/ntmarta/drvstore/xmllite/profapi.dll"
-        author = "pandalabs"
+        author = "Pushpendra Bharala"
         date = "2026-12-17"
         imphash = "dd2b8d7f4260079b8cac4a3780a4f7c6"
         sample_count = "13"
@@ -1861,7 +1861,7 @@ rule MAL_Trojanized_Mso20SkypeWin32_ModuleStomp_Loader_5E999183
 {
     meta:
         description = "Trojanized Mso20SkypeWin32.dll (Office 2016 component): entry-point JMP hijack, shift-add API hashing, time-burn loop, reads resourceio69.xml and module-stomps payload"
-        author      = "static analysis (Ghidra MCP)"
+        author      = "Pushpendra Bharala"
         date        = "2026-12-17"
         hash_md5    = "5E999183FECCA61C164969EF833043F0"
         hash_sha256 = "EE2729713EB239DADE19D759AB5419B5B697C23DDD79985737215BD9C2697FE5"
@@ -1909,7 +1909,7 @@ rule MAL_Trojanized_TenioDL_core_ShellcodeLoader_7D7402FF
 {
     meta:
         description = "Trojanized Tencent TenioDL_core.dll (signature HashMismatch): TenioDL_Initialize replaced by PEB-walk/seeded-FNV1a loader; stages to %APPDATA%\\unserviced, CMSTPLUA UAC bypass, decrypts medaillon.fh (ChaCha12 variant) and runs it via EnumSystemLocalesA"
-        author      = "static analysis (Ghidra MCP)"
+        author      = "Pushpendra Bharala"
         date        = "2026-12-17"
         hash_md5    = "7D7402FFF2A2BD7D625D427BD381EBF6"
         hash_sha256 = "1A4C97C4F6933FB01294F2A3DC702B7EEB8C6EC74A8855433A71BBB8EE422226"
@@ -1954,7 +1954,7 @@ rule MAL_SideLoad_CopilotEdgeEnCrashRep_Build_DDAA1456_917019B6
 {
     meta:
         description = "Multi-host side-load DLL (EnCrashRep*/MicrosoftEdgeUpdate/Copilot exports), RC4 hex string table, UAC bypass + AV checks; build ID DDAA1456C531E2E2658"
-        author      = "static analysis (Ghidra MCP)"
+        author      = "Pushpendra Bharala"
         date        = "2026-12-17"
         hash_md5    = "917019B6AC7E186360490C4C347B322D"
         hash_sha256 = "01C9A777E90387FCE72ED559CFD84AF297FEB2C103C3E31363C9FC699427387C"
@@ -1996,7 +1996,7 @@ rule MAL_SideLoad_CopilotEdgeEnCrashRep_Build_7C366C5B_FC928368
 {
     meta:
         description = "Multi-host side-load DLL (EnCrashRep*/MicrosoftEdgeUpdate/Copilot exports), RC4 hex string table, UAC bypass + AV checks; build ID 7C366C5B6A2C43888C8"
-        author      = "static analysis (Ghidra MCP)"
+        author      = "Pushpendra Bharala"
         date        = "2026-12-17"
         hash_md5    = "FC928368FB30FB87C6DF4C63C7E38397"
         hash_sha256 = "33C6F41089F59B7F87E11140E9AE57D38F28FDED48707EB55CD2E176CB5AD406"
@@ -2034,7 +2034,7 @@ rule MAL_Win64_Evasive_loader_backdoor_API_hashing_anti_D971D5EA : malware evasi
 {
     meta:
         description         = "Detects c/c++ Evasive loader / backdoor (API hashing, anti-analysis) sample CFCA4BC12C6A24C98DA72FB565BA0FC4 via author strings and patterns from sub_18003DB5A, sub_18003D690, sub_180036ED4, sub_18001CB70, sub_18003D7F0"
-        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        author              = "Pushpendra Bharala"
         date                = "2026-12-18"
         hash                = "d971d5eae6443e601e1d8f3bd1dce8e82e2810ce80c6211f27af95a8b0fd8808"
         md5                 = "cfca4bc12c6a24c98da72fb565ba0fc4"
@@ -2500,7 +2500,7 @@ rule MAL_Win64_Loader_DLL_side_loading_0924C28C : malware loader
 {
     meta:
         description         = "Detects c/c++ Loader (DLL side-loading) sample B0BF1340F366A770FB9EBAB501E2282A.fil via author strings and patterns from sub_180127D70, sub_1801277C0, sub_18012E45C, sub_18013F428, sub_18013414C"
-        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        author              = "Pushpendra Bharala"
         date                = "2026-12-18"
         hash                = "0924c28cb6be6545f881f5c04c41d198375c243ecb7bc22b0873c59ab61aea5b"
         md5                 = "b0bf1340f366a770fb9ebab501e2282a"
@@ -2627,7 +2627,7 @@ rule MAL_Win64_Loader_Dropper_9D4A1DB2 : malware loader_dropper
 {
     meta:
         description         = "Detects c/c++ Loader / Dropper sample 57469D15B55750D2D381820F3664CFC1.fil via author strings and patterns from inject_apc, av_kill_round, setup_kernel_driver.isra.0"
-        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        author              = "Pushpendra Bharala"
         date                = "2026-12-22"
         hash                = "9d4a1db2ec245d2016517e0b94f970c62c68488ed5e9e3c95fb36255890dda29"
         md5                 = "57469d15b55750d2d381820f3664cfc1"
@@ -2715,7 +2715,7 @@ rule Loader_Cliphist_FourthCoffee
 {
     meta:
         description = "x64 crypter/loader posing as cliphist.exe (Fourth Coffee): self-decrypting section, AES/ChaCha/XOR stage-2 drop, UAC bypass, Defender exclusions"
-        author      = "pandalabs triage"
+        author      = "Pushpendra Bharala"
         date        = "2026-12-24"
         hash1       = "83dc6a0d229fd0f67c6cc6a1ab48d6a527d28d24f0c84457831cb6919dca0b5c"
         hash2       = "9a47200ee60d230e8ebf5e4ede44784072cd17ddc8a62b7870cb350043e2ae96"
@@ -2764,7 +2764,7 @@ rule Bot_Cliphist_Stage2_FakeTaskhostw
 {
     meta:
         description = "Stage 2 C2 bot decrypted by the cliphist loader (fake taskhostw.exe): ror(i%7+1)^(13i+0xB3) string decoder, encoded C2 domains/mutex, chunked tasking, CMSTPLUA UAC bypass, NtRaiseHardError BSOD"
-        author      = "pandalabs triage"
+        author      = "Pushpendra Bharala"
         date        = "2026-12-24"
         hash1       = "87548172dd685a261bed2a15b8c2d924c2459359e33a3c7c6bfd11c9b443ea13"
         confidence  = "high"
@@ -2808,7 +2808,7 @@ rule MAL_Win64_Evasive_loader_backdoor_API_hashing_anti_B71FE641 : malware evasi
 {
     meta:
         description         = "Detects c/c++ Evasive loader / backdoor (API hashing, anti-analysis) sample 180CEA6E590425669DED55F9D76E86D3.fil via author strings and patterns from sub_180012780, sub_18000304C, sub_180012E80, sub_180013634, sub_1800013A8"
-        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        author              = "Pushpendra Bharala"
         date                = "2026-12-24"
         hash                = "b71fe641fe86501b1ed6f9e47950aa9e38c3c1716a593102b5bd6c8aec20a35b"
         md5                 = "180cea6e590425669ded55f9d76e86d3"

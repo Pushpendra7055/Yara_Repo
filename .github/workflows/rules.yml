@@ -1,0 +1,30 @@
+name: Check rules
+
+# Every push to main: compile each rule file, then move the Yara_rules tag to the new commit,
+# so tools that read the tag get the same rules as tools that read main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install yara-python
+        run: pip install yara-python
+      - name: Compile every rule file
+        run: python .github/check_rules.py
+      - name: Move the Yara_rules tag to this commit
+        if: github.event_name == 'push'
+        run: |
+          git tag -f Yara_rules
+          git push -f origin refs/tags/Yara_rules
