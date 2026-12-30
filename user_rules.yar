@@ -3142,3 +3142,112 @@ rule XWorm_Downloader_dll
             ( $alloc_pattern ) or
             ( $read_pattern ) 
 }
+import "pe"
+
+rule MAL_Win32_Loader_XorInjector_3C7BD420 : malware loader dropper xor_decoder
+{
+    meta:
+        description         = "Detects a 32-bit C++ loader that XOR decrypts an embedded payload and injects or loads it in memory, using shield and game config markers."
+        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        date                = "2026-12-30"
+        hash                = "3c7bd4208732bccb075780013853696f224cf4442732bc0ef92e7214bfad37df"
+        md5                 = "6ba3112e1e1f3fa922e07306301b73a2"
+        classification      = "MALWARE"
+        malware_type        = "Loader / Dropper"
+        confidence          = "97%"
+        generalization      = "balanced"
+        file_type           = "PE EXE"
+        signature           = "sample: unsigned - no embedded signature (TRUST_E_NOSIGNATURE)"
+        signature_condition = "matches only unsigned, invalid-signed or revoked/untrusted-signed files"
+        note                = "Draft from static analysis - tune and test against clean files before deployment"
+
+    strings:
+        // Distinctive strings referenced by the sample's own code
+        $s7 = "shield:" ascii // distinctive author string - sub_40C800
+        $s8 = ";game:" ascii // distinctive author string - sub_40C8F0
+
+        // XOR decryption loop: sub_40AB40 @ 0x40AB5D (34/35 bytes fixed, 2x in sample)
+        $c1 = {
+            0F 1F 00           // nop dword ptr [eax]
+            8B C2              // mov eax, edx
+            8D 7F 04           // lea edi, [edi+4]
+            C1 E8 1E           // shr eax, 1Eh
+            33 C2              // xor eax, edx
+            69 D0 65 89 07 6C  // imul edx, eax, 6C078965h
+            03 D6              // add edx, esi
+            46                 // inc esi
+            89 57 FC           // mov [edi-4], edx
+            81 FE 70 02 00 00  // cmp esi, 270h
+            72 ??              // jb short loc_40AB60
+            5F                 // pop edi
+            5E                 // pop esi
+        }
+
+        // code injection / in-memory loading: sub_403A30 @ 0x403A3E (30/44 bytes fixed, 1x in sample)
+        $c2 = {
+            33 C5              // xor eax, ebp
+            89 45 ??           // mov [ebp+var_4], eax
+            53                 // push ebx
+            56                 // push esi
+            57                 // push edi
+            8B 3D ?? ?? ?? ??  // mov edi, dwProcessId
+            8B F2              // mov esi, edx
+            85 FF              // test edi, edi
+            0F 84 ?? ?? ?? ??  // jz loc_403BDD
+            83 7E 10 00        // cmp dword ptr [esi+10h], 0
+            0F 84 ?? ?? ?? ??  // jz loc_403BDD
+            83 7E 14 07        // cmp dword ptr [esi+14h], 7
+            8B C6              // mov eax, esi
+            76 ??              // jbe short loc_403A6A
+            8B 06              // mov eax, [esi]
+        }
+
+        // code injection / in-memory loading: sub_403C00 @ 0x403E21 (33/44 bytes fixed, 1x in sample)
+        $c3 = {
+            72 ??              // jb short loc_403E39
+            8B 50 FC           // mov edx, [eax-4]
+            83 C1 23           // add ecx, 23h
+            2B C2              // sub eax, edx
+            83 C0 FC           // add eax, 0FFFFFFFCh
+            83 F8 1F           // cmp eax, 1Fh
+            76 ??              // jbe short loc_403E39
+            FF 15 ?? ?? ?? ??  // call ds:_invalid_parameter_noinfo_noreturn
+            51                 // push ecx
+            52                 // push edx
+            E8 ?? ?? ?? ??     // call sub_40EA80
+            83 C4 08           // add esp, 8
+            8B 4D ??           // mov ecx, [ebp+var_8]
+            33 C0              // xor eax, eax
+            5F                 // pop edi
+            5E                 // pop esi
+            33 CD              // xor ecx, ebp
+            5B                 // pop ebx
+        }
+
+        // code injection / in-memory loading: sub_402D10 @ 0x402D1C (15/24 bytes fixed, 2x in sample)
+        $c4 = {
+            8B F0              // mov esi, eax
+            85 F6              // test esi, esi
+            74 ??              // jz short loc_402D32
+            6A 00              // push 0
+            56                 // push esi
+            FF 15 ?? ?? ?? ??  // call ds:TerminateProcess
+            56                 // push esi
+            FF 15 ?? ?? ?? ??  // call ds:CloseHandle
+            5E                 // pop esi
+            C3                 // retn
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 62MB and
+        pe.is_pe and not pe.is_dll() and
+        (
+            not pe.is_signed  // unsigned
+            or not for any i in (0 .. pe.number_of_signatures - 1) : ( pe.signatures[i].verified )  // invalid: tampered / corrupt / forged
+        ) and
+        (
+            ( 2 of ($s*) and 1 of ($c*) )
+            or 3 of ($c*)
+        )
+}
