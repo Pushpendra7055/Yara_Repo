@@ -3148,7 +3148,7 @@ rule MAL_Win32_Loader_XorInjector_3C7BD420 : malware loader dropper xor_decoder
 {
     meta:
         description         = "Detects a 32-bit C++ loader that XOR decrypts an embedded payload and injects or loads it in memory, using shield and game config markers."
-        author              = "IDA AI Malware Analyst (auto-generated draft)"
+        author              = "Pushpendra Bharala"
         date                = "2026-12-30"
         hash                = "3c7bd4208732bccb075780013853696f224cf4442732bc0ef92e7214bfad37df"
         md5                 = "6ba3112e1e1f3fa922e07306301b73a2"
