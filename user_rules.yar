@@ -3143,3 +3143,55 @@ rule XWorm_Downloader_dll
             ( $read_pattern ) 
 }
 
+rule PUA_Win32_RuneRO_Launcher_BetterAV_3C7BD420 : pua game_launcher anticheat dropper
+{
+    meta:
+        description    = "Detects the Rune-RO 'Helper BetterAV' launcher: a 32-bit C++ dropper for a Ragnarok Online private-server client that unpacks the client and its anti-cheat parts from BINARY resources, hides them, injects its anti-cheat DLL into the client and talks to it over ShieldToolPipe / WatchdogNo2Pipe."
+        author         = "Pushpendra Bharala"
+        date           = "2026-12-30"
+        hash           = "3c7bd4208732bccb075780013853696f224cf4442732bc0ef92e7214bfad37df"
+        md5            = "6ba3112e1e1f3fa922e07306301b73a2"
+        classification = "PUP"
+        malware_type   = "Dual-use / Game launcher with anti-cheat (DLL injector, dropper)"
+        confidence     = "90%"
+        generalization = "balanced"
+        file_type      = "PE EXE"
+        note           = "Replaces draft MAL_Win32_Loader_XorInjector_3C7BD420: its $c1 was the MSVC std::mt19937 seed loop and $c3/$c4 were STL/CRT epilogues (generic). No XOR payload decryption exists: the resources are plain PEs."
+
+
+    strings:
+        // Named pipes and pipe-message prefixes of the anti-cheat channel (ascii, .rdata 0x410104-0x41012C)
+        $p1 = "\\\\.\\pipe\\ShieldToolPipe" ascii
+        $p2 = "\\\\.\\pipe\\WatchdogNo2Pipe" ascii
+        $t1 = "shield:" ascii
+        $t2 = ";game:" ascii
+
+        // UI and file markers (wide)
+        $w1 = "PRIVATESimulatorWindow" wide   // decoy window class shown when the gate file is missing
+        $w2 = "\\Aegis\\min.txt" wide         // PID hand-off file
+        $w3 = "Mp3dec.asi" wide               // ASI plugin check
+        $w4 = "Data Invalid" wide             // resource-drop error box
+
+        // PDB path
+        $pdb = "Helper BetterAV - Rune-Ro" ascii
+
+        // Gate file-name decode loop in WinMain: key 45D9F3B0h rotated by (i&3)*8, xor i*0FF95h
+        $x = {
+            69 ?? 95 FF 00 00   // imul eax, esi, 0FF95h
+            83 E? 03            // and ecx, 3
+            B? B0 F3 D9 45      // mov edx, 45D9F3B0h
+            C1 E? 03            // shl ecx, 3
+            D3 E?               // shr edx, cl
+            33 ??               // xor edx, eax
+        }
+
+    condition:
+        uint16(0) == 0x5A4D and
+        filesize < 64MB and
+        pe.is_pe and not pe.is_dll() and
+        (
+            $pdb
+            or ( $x and 2 of ($p*, $t*, $w*) )
+            or 5 of ($p*, $t*, $w*)
+        )
+}
